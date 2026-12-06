@@ -4,7 +4,10 @@ import path from 'path';
 import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
-  return {
+  return { 
+    base: '/lisan/',
+
+
     plugins: [react(), tailwindcss()],
     resolve: {
       alias: {
