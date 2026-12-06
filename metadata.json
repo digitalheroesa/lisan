@@ -1,0 +1,10 @@
+{
+  "name": "Remix لسان — أكاديمية أبطال ديجيتال",
+  "description": "منصة تعليمية ذكية لتعليم الإنجليزية التفاعلية بالمنهج الجزائري ومستوى الجامعة (9 تخصصات أكاديمية) مع التصحيح الصوتي والروبوت المرافق",
+  "requestFramePermissions": [
+    "microphone"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

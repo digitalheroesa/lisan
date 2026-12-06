@@ -1,0 +1,314 @@
+import 'dotenv/config';
+import express from 'express';
+import type { Request, Response } from 'express';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { GoogleGenAI, Type, ThinkingLevel } from '@google/genai';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const PORT = Number(process.env.PORT) || 3000;
+const distPath = path.resolve(__dirname, 'dist');
+const isRunningUnderTsx = process.execArgv.some((arg) => arg.includes('tsx'));
+const isProduction =
+  process.env.NODE_ENV === 'production' ||
+  (!isRunningUnderTsx &&
+    process.env.NODE_ENV !== 'development' &&
+    fs.existsSync(path.join(distPath, 'index.html')));
+
+// Shared module-scope Gemini clients (server-side only, safely guarded if key is empty on startup)
+const apiKey = process.env.GEMINI_API_KEY || '';
+
+const ai = apiKey
+  ? new GoogleGenAI({
+      apiKey,
+      httpOptions: {
+        headers: {
+          'User-Agent': 'aistudio-build',
+        },
+      },
+    })
+  : null;
+
+// Dedicated v1beta client required for speechMetadata and speechConfig
+const ttsAi = apiKey
+  ? new GoogleGenAI({
+      apiKey,
+      apiVersion: 'v1beta',
+      httpOptions: {
+        headers: {
+          'User-Agent': 'aistudio-build',
+        },
+      },
+    })
+  : null;
+
+type AccentVoiceId = 'uk_male' | 'uk_female' | 'us_male' | 'us_female';
+
+interface VoiceSpec {
+  voiceName: string;
+  accentLabel: string;
+  lang: 'en-GB' | 'en-US';
+  style: string;
+}
+
+const VOICE_SPECS: Record<AccentVoiceId, VoiceSpec> = {
+  uk_male: {
+    voiceName: 'Charon',
+    accentLabel: 'British Male (RP)',
+    lang: 'en-GB',
+    style:
+      'Articulate British English (Received Pronunciation, UK) male orator, warm resonant baritone, crisp British consonants and non-rhotic vowels, clear rhetorical delivery',
+  },
+  uk_female: {
+    voiceName: 'Zephyr',
+    accentLabel: 'British Female (RP)',
+    lang: 'en-GB',
+    style:
+      'Articulate British English (Received Pronunciation, UK) female speaker, refined clear British diction, expressive persuasive tone',
+  },
+  us_male: {
+    voiceName: 'Puck',
+    accentLabel: 'American Male (General American)',
+    lang: 'en-US',
+    style:
+      'Clear General American English (US) male speaker, confident engaging voice, crisp American pronunciation and rhotic r-sounds',
+  },
+  us_female: {
+    voiceName: 'Kore',
+    accentLabel: 'American Female (General American)',
+    lang: 'en-US',
+    style:
+      'Clear General American English (US) female speaker, natural expressive American diction, warm persuasive cadence',
+  },
+};
+
+function hasArabicChars(input: string): boolean {
+  return /[\u0600-\u06FF]/.test(input);
+}
+
+async function startServer() {
+  const app = express();
+  app.use(express.json({ limit: '15mb' }));
+
+  app.get('/api/health', (_req: Request, res: Response) => {
+    res.json({ ok: true, aiConfigured: Boolean(process.env.GEMINI_API_KEY) });
+  });
+
+  // Translate / polish Arabic or English composed text + generate Arabic phonetics & IPA
+  app.post('/api/rhetoric/compose', async (req: Request, res: Response) => {
+    const rawText = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
+    const customArabic = typeof req.body?.arabicHint === 'string' ? req.body.arabicHint.trim() : '';
+
+    if (!rawText) {
+      res.status(400).json({ error: 'النص المطلوب فارغ.' });
+      return;
+    }
+
+    if (!ai) {
+      res.status(503).json({ error: 'مفتاح الذكاء الاصطناعي غير مضبوط على الخادم حالياً.' });
+      return;
+    }
+
+    const inputIsArabic = hasArabicChars(rawText);
+
+    try {
+      const prompt = inputIsArabic
+        ? `The student entered Arabic text for the English Rhetoric & Oratory Studio:
+"${rawText}"
+
+Translate it accurately into natural, eloquent English suitable for speech practice and persuasion. Preserve single words or short phrases if the input is a single word or phrase. Provide:
+- en: the natural English translation
+- ar: the original Arabic text (cleaned if needed)
+- nhqra: intuitive Arabic phonetic transliteration of the English pronunciation (e.g. آي سْپِيكْ إِنْغْلِيشْ)
+- ipa: accurate IPA transcription between slashes
+- rhetoricalTip: a brief 1-sentence Arabic tip on tone, stress, or emphasis when speaking this aloud
+- detectedLanguage: "ar"`
+        : `The student entered or assembled English text (letter, word, or sentence) for the English Rhetoric & Oratory Studio:
+"${rawText}"
+${customArabic ? `Optional Arabic meaning provided by student: "${customArabic}"` : ''}
+
+Do NOT rewrite the student's core meaning or alter single letters/words they want to practice; only normalize spacing if needed. Provide:
+- en: the English text ready to practice
+- ar: accurate Arabic translation/meaning (use the student's hint if accurate)
+- nhqra: intuitive Arabic phonetic transliteration of the English pronunciation
+- ipa: accurate IPA transcription between slashes
+- rhetoricalTip: a brief 1-sentence Arabic tip on pronouncing the key sounds, stress, or intonation
+- detectedLanguage: "en"`;
+
+      const response = await ai.models.generateContent({
+        model: 'gemini-4-hydrogen',
+        contents: prompt,
+        config: {
+          systemInstruction:
+            'You are a bilingual Arabic-English phonetics and rhetoric coach for Algerian university and school students. Output concise, accurate JSON.',
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              en: { type: Type.STRING, description: 'English target text to pronounce' },
+              ar: { type: Type.STRING, description: 'Arabic meaning or original Arabic text' },
+              nhqra: { type: Type.STRING, description: 'Arabic phonetic transliteration' },
+              ipa: { type: Type.STRING, description: 'IPA transcription' },
+              rhetoricalTip: { type: Type.STRING, description: 'Concise Arabic delivery tip' },
+              detectedLanguage: { type: Type.STRING, description: 'ar or en' },
+            },
+            required: ['en', 'ar', 'nhqra', 'ipa', 'rhetoricalTip', 'detectedLanguage'],
+          },
+        },
+      });
+
+      const parsed = JSON.parse((response.text ?? '{}').trim());
+      res.json(parsed);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'فشل في معالجة النص بالذكاء الاصطناعي.';
+      res.status(500).json({ error: message });
+    }
+  });
+
+  // Generate AI TTS WAV audio in 4 distinct voices (UK/US x Male/Female)
+  app.post('/api/speech/tts', async (req: Request, res: Response) => {
+    const text = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
+    const requestedVoice = req.body?.voiceId as AccentVoiceId | undefined;
+    const speed = typeof req.body?.speed === 'number' ? req.body.speed : 1.0;
+
+    if (!text) {
+      res.status(400).json({ error: 'النص المطلوب للنطق فارغ.' });
+      return;
+    }
+
+    if (!ttsAi) {
+      res.status(503).json({ error: 'مفتاح الذكاء الاصطناعي غير مضبوط على الخادم.' });
+      return;
+    }
+
+    const voiceId: AccentVoiceId =
+      requestedVoice && VOICE_SPECS[requestedVoice] ? requestedVoice : 'uk_female';
+    const spec = VOICE_SPECS[voiceId];
+
+    const paceStyle =
+      speed <= 0.65
+        ? 'Speak very slowly and deliberately, separating each word and syllable clearly for a learner.'
+        : speed < 0.9
+        ? 'Speak at a calm, unhurried teaching pace with clear articulation.'
+        : speed > 1.15
+        ? 'Speak with brisk, fluent rhetorical energy.'
+        : 'Speak at a natural, clear instructional pace.';
+
+    const isSingleLetter = /^[A-Za-z]$/.test(text);
+    const spokenText = isSingleLetter
+      ? `The letter ${text.toUpperCase()}.`
+      : text;
+
+    try {
+      const response = await ttsAi.models.generateContent({
+        model: 'gemini-3.8-flash-lite-tts',
+        contents: [
+          {
+            role: 'user',
+            parts: [
+              {
+                text: spokenText,
+                speechMetadata: {
+                  style: `${spec.style}. ${paceStyle}`,
+                },
+              },
+            ],
+          },
+        ],
+        config: {
+          responseModalities: ['AUDIO'],
+          speechConfig: {
+            voiceConfig: {
+              prebuiltVoiceConfig: {
+                voiceName: spec.voiceName,
+              },
+            },
+          },
+        },
+      });
+
+      const base64Audio =
+        response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+
+      if (!base64Audio) {
+        res.status(502).json({ error: 'لم يتم إرجاع بيانات صوتية من نموذج النطق.' });
+        return;
+      }
+
+      res.json({
+        audioBase64: base64Audio,
+        mimeType: 'audio/wav',
+        voiceId,
+        accentLabel: spec.accentLabel,
+      });
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'تعذر توليد الصوت بالذكاء الاصطناعي.';
+      res.status(500).json({ error: message });
+    }
+  });
+
+  // Transcribe recorded student audio verbatim using gemini-3.5-transcribe
+  app.post('/api/speech/transcribe', async (req: Request, res: Response) => {
+    const audioBase64 = typeof req.body?.audioBase64 === 'string' ? req.body.audioBase64 : '';
+    const mimeType = typeof req.body?.mimeType === 'string' ? req.body.mimeType : 'audio/webm';
+
+    if (!audioBase64) {
+      res.status(400).json({ error: 'لم يتم استلام تسجيل صوتي.' });
+      return;
+    }
+
+    if (!ai) {
+      res.status(503).json({ error: 'مفتاح الذكاء الاصطناعي غير مضبوط على الخادم.' });
+      return;
+    }
+
+    try {
+      const response = await ai.models.generateContent({
+        model: 'gemini-3.5-transcribe',
+        contents: {
+          parts: [
+            {
+              inlineData: {
+                mimeType,
+                data: audioBase64,
+              },
+            },
+            {
+              text: 'Transcribe verbatim the exact English words or letters spoken by the user in this audio. Do NOT auto-correct mispronunciations, grammar, or missing words. If only silence or background noise is heard, return an empty string.',
+            },
+          ],
+        },
+      });
+
+      const transcript = (response.text ?? '').trim();
+      res.json({ transcript });
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'فشل تفريغ الصوت.';
+      res.status(500).json({ error: message });
+    }
+  });
+
+  if (!isProduction) {
+    const { createServer: createViteServer } = await import('vite');
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  } else {
+    app.use(express.static(distPath));
+    app.get('*', (_req: Request, res: Response) => {
+      res.sendFile(path.join(distPath, 'index.html'));
+    });
+  }
+
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Lisan server listening on http://0.0.0.0:${PORT}`);
+  });
+}
+
+startServer();
