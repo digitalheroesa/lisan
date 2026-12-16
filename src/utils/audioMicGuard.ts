@@ -19,8 +19,10 @@ class AudioMicArbitrator {
   private safetyTimer: number | null = null;
   private currentAudio: HTMLAudioElement | null = null;
   private currentObjectUrl: string | null = null;
+  private activeOnCancel: (() => void) | null = null;
   private listeners = new Set<Listener>();
   private micStoppers = new Set<MicStopper>();
+  private activeMicSessions = new Set<string>();
 
   getSnapshot(): AudioMicSnapshot {
     return {
@@ -43,6 +45,18 @@ class AudioMicArbitrator {
     return () => {
       this.micStoppers.delete(stopper);
     };
+  }
+
+  setMicSessionActive(sessionId: string, active: boolean) {
+    if (active) {
+      this.activeMicSessions.add(sessionId);
+    } else {
+      this.activeMicSessions.delete(sessionId);
+    }
+  }
+
+  hasActiveMicrophone(): boolean {
+    return this.activeMicSessions.size > 0;
   }
 
   private emit() {
@@ -95,8 +109,21 @@ class AudioMicArbitrator {
     }
   }
 
+  private invokeAndClearOnCancel() {
+    if (this.activeOnCancel) {
+      const cancelFn = this.activeOnCancel;
+      this.activeOnCancel = null;
+      try {
+        cancelFn();
+      } catch {
+        // ignore
+      }
+    }
+  }
+
   private finishSpeaking(utteranceId: number, onComplete?: () => void) {
     if (utteranceId !== this.activeUtteranceId) return;
+    this.activeOnCancel = null;
     this.clearTimers();
     this.cleanupAudioElement();
     this.isSystemSpeaking = false;
@@ -114,6 +141,7 @@ class AudioMicArbitrator {
 
   stopAllSystemAudio() {
     this.activeUtteranceId++;
+    this.invokeAndClearOnCancel();
     this.clearTimers();
     this.cleanupAudioElement();
 
@@ -166,11 +194,14 @@ class AudioMicArbitrator {
       lang?: string;
       rate?: number;
       pitch?: number;
+      volume?: number;
       voice?: SpeechSynthesisVoice | null;
       onEnd?: () => void;
+      onCancel?: () => void;
     }
   ) {
     if (typeof window === 'undefined' || !('speechSynthesis' in window) || !text.trim()) {
+      options?.onEnd?.();
       return;
     }
 
@@ -180,6 +211,8 @@ class AudioMicArbitrator {
     // 2. Cancel prior audio & lock mic
     this.activeUtteranceId++;
     const utteranceId = this.activeUtteranceId;
+    this.invokeAndClearOnCancel();
+    this.activeOnCancel = options?.onCancel || null;
     this.clearTimers();
     this.cleanupAudioElement();
 
@@ -197,6 +230,7 @@ class AudioMicArbitrator {
     utterance.lang = options?.lang || 'en-US';
     utterance.rate = options?.rate ?? 0.9;
     utterance.pitch = options?.pitch ?? 1.0;
+    utterance.volume = Math.max(0, Math.min(1, options?.volume ?? 1.0));
     if (options?.voice) {
       utterance.voice = options.voice;
     }
@@ -222,8 +256,10 @@ class AudioMicArbitrator {
     mimeType = 'audio/wav',
     options?: {
       playbackRate?: number;
+      volume?: number;
       onEnd?: () => void;
       onError?: () => void;
+      onCancel?: () => void;
     }
   ) {
     if (typeof window === 'undefined' || !audioBase64) return;
@@ -234,6 +270,8 @@ class AudioMicArbitrator {
     // 2. Cancel browser TTS & prior audio
     this.activeUtteranceId++;
     const utteranceId = this.activeUtteranceId;
+    this.invokeAndClearOnCancel();
+    this.activeOnCancel = options?.onCancel || null;
     this.clearTimers();
     this.cleanupAudioElement();
 
@@ -263,6 +301,9 @@ class AudioMicArbitrator {
       this.currentAudio = audio;
       if (options?.playbackRate) {
         audio.playbackRate = options.playbackRate;
+      }
+      if (typeof options?.volume === 'number') {
+        audio.volume = Math.max(0, Math.min(1, options.volume));
       }
 
       audio.onended = () => {

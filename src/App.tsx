@@ -32,6 +32,8 @@ import { ChangeLevelModal } from './components/ChangeLevelModal';
 import { ProgressDashboardModal } from './components/ProgressDashboardModal';
 import { RhetoricSection } from './components/RhetoricSection';
 import { audioMicGuard } from './utils/audioMicGuard';
+import { FennecProvider } from './hooks/useFennec';
+import { FennecDock } from './components/fennec/FennecDock';
 
 const STORAGE_PROFILES_KEY = 'lisan_academy_profiles_v3';
 const STORAGE_ACTIVE_ID_KEY = 'lisan_academy_active_id_v3';
@@ -481,42 +483,46 @@ export default function App() {
   );
 
   const activeFavorites = data.favorites.filter((id) => !isLegacyUniversityCardId(id));
+  const isCardFocusMode = Boolean(selectedLevelId && selectedLesson && currentLevel && !isRhetoricOpen);
 
   return (
-    <div
-      className={`min-h-screen ${currentTheme.bgGradient} text-[#e0e0e0] flex flex-col justify-between selection:bg-[#c5a059]/30 selection:text-[#c5a059] relative overflow-x-hidden font-sans`}
-      dir={languageMode === 'ar' ? 'rtl' : 'ltr'}
-    >
+    <FennecProvider profileEducationLevel={activeProfile?.educationLevel}>
+      <div
+        className={`min-h-screen ${currentTheme.bgGradient} text-[#e0e0e0] flex flex-col justify-between selection:bg-[#c5a059]/30 selection:text-[#c5a059] relative overflow-x-hidden font-sans`}
+        dir={languageMode === 'ar' ? 'rtl' : 'ltr'}
+      >
       {/* Background ambient lighting */}
       <div className="fixed inset-0 pointer-events-none z-0">
         <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[700px] h-[700px] bg-[#c5a059]/5 rounded-full blur-[160px]" />
         <div className="absolute top-10 right-10 w-[400px] h-[400px] bg-[#1a1a1a]/60 rounded-full blur-[120px]" />
       </div>
 
-      <div className="relative z-10 flex flex-col flex-1 pb-12">
-        {/* Persistent Header */}
-        <Header
-          stats={data.stats}
-          favoritesCount={activeFavorites.length}
-          activeProfile={activeProfile}
-          languageMode={languageMode}
-          onToggleLanguage={() => setLanguageMode((m) => (m === 'ar' ? 'en' : 'ar'))}
-          onOpenProfileManager={() => setIsProfilesModalOpen(true)}
-          onChangeLevel={() => setIsChangeLevelModalOpen(true)}
-          onOpenProgressDashboard={() => setIsProgressDashboardOpen(true)}
-          onOpenAcademicGuide={() => setIsAcademicGuideOpen(true)}
-          onOpenFavorites={() => setIsFavoritesOpen(true)}
-          onOpenSearch={() => setIsSearchOpen(true)}
-          onOpenStreak={() => setIsStreakModalOpen(true)}
-          onOpenRhetoric={() => {
-            audioMicGuard.stopAllSystemAudio();
-            setIsRhetoricOpen(true);
-          }}
-          onReset={handleResetProgress}
-        />
+      <div className={`relative z-10 flex flex-col flex-1 ${isCardFocusMode ? 'justify-center py-4' : 'pb-12'}`}>
+        {/* Persistent Header (hidden in isolated learning card mode) */}
+        {!isCardFocusMode && (
+          <Header
+            stats={data.stats}
+            favoritesCount={activeFavorites.length}
+            activeProfile={activeProfile}
+            languageMode={languageMode}
+            onToggleLanguage={() => setLanguageMode((m) => (m === 'ar' ? 'en' : 'ar'))}
+            onOpenProfileManager={() => setIsProfilesModalOpen(true)}
+            onChangeLevel={() => setIsChangeLevelModalOpen(true)}
+            onOpenProgressDashboard={() => setIsProgressDashboardOpen(true)}
+            onOpenAcademicGuide={() => setIsAcademicGuideOpen(true)}
+            onOpenFavorites={() => setIsFavoritesOpen(true)}
+            onOpenSearch={() => setIsSearchOpen(true)}
+            onOpenStreak={() => setIsStreakModalOpen(true)}
+            onOpenRhetoric={() => {
+              audioMicGuard.stopAllSystemAudio();
+              setIsRhetoricOpen(true);
+            }}
+            onReset={handleResetProgress}
+          />
+        )}
 
         {/* View Routing */}
-        <main className="flex-1 w-full max-w-5xl mx-auto">
+        <main className={`flex-1 w-full mx-auto ${isCardFocusMode ? 'max-w-3xl flex items-center justify-center' : 'max-w-5xl'}`}>
           {isRhetoricOpen ? (
             <RhetoricSection
               activeProfile={activeProfile}
@@ -670,16 +676,18 @@ export default function App() {
         </main>
       </div>
 
-      {/* Footer */}
-      <footer className="relative z-10 w-full py-4 text-center text-xs text-[#666] border-t border-[#1f1f1f] bg-[#050505] tracking-wide">
-        <span>جميع الحقوق محفوظة للمنصة الأكاديمية • أكاديمية أبطال ديجيتال (لسان) • </span>
-        <button
-          onClick={() => setIsAcademicGuideOpen(true)}
-          className="text-[#c5a059] hover:text-[#d4af37] hover:underline inline-block font-serif font-medium cursor-pointer"
-        >
-          المركز الجامعي شريف بوشوشة — أفلو (LMD MESRS)
-        </button>
-      </footer>
+      {/* Footer (hidden in isolated learning card mode) */}
+      {!isCardFocusMode && (
+        <footer className="relative z-10 w-full py-4 text-center text-xs text-[#666] border-t border-[#1f1f1f] bg-[#050505] tracking-wide">
+          <span>جميع الحقوق محفوظة للمنصة الأكاديمية • أكاديمية أبطال ديجيتال (لسان) • </span>
+          <button
+            onClick={() => setIsAcademicGuideOpen(true)}
+            className="text-[#c5a059] hover:text-[#d4af37] hover:underline inline-block font-serif font-medium cursor-pointer"
+          >
+            المركز الجامعي شريف بوشوشة — أفلو (LMD MESRS)
+          </button>
+        </footer>
+      )}
 
       {/* Modals & Dialogs */}
       {activeProfile && (
@@ -752,6 +760,8 @@ export default function App() {
           }));
         }}
       />
-    </div>
+        <FennecDock />
+      </div>
+    </FennecProvider>
   );
 }

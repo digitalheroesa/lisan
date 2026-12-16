@@ -92,16 +92,26 @@ export function useSafeSpeechPractice({
     setIsRecording(false);
   }, []);
 
+  const micSessionIdRef = useRef<string>(
+    `mic_${Math.random().toString(36).slice(2)}_${Date.now()}`
+  );
+
   // Register stopper with global audio-mic guard so system TTS immediately aborts active mics
   useEffect(() => {
+    const sid = micSessionIdRef.current;
     const unregister = audioMicGuard.registerMicStopper(() => {
       stopCleanup(true);
     });
     return () => {
+      audioMicGuard.setMicSessionActive(sid, false);
       unregister();
       stopCleanup(true);
     };
   }, [stopCleanup]);
+
+  useEffect(() => {
+    audioMicGuard.setMicSessionActive(micSessionIdRef.current, isRecording || isTranscribing);
+  }, [isRecording, isTranscribing]);
 
   const startRecorderFallback = useCallback(async () => {
     try {
@@ -164,15 +174,17 @@ export function useSafeSpeechPractice({
           if (!resp.ok) {
             throw new Error(data.error || 'تعذر تحليل الصوت.');
           }
+          setIsTranscribing(false);
+          audioMicGuard.setMicSessionActive(micSessionIdRef.current, false);
           if (!abortedRef.current && !audioMicGuard.getSnapshot().isMicLocked) {
             onTranscriptRef.current(data.transcript || '');
           }
         } catch (err: unknown) {
+          setIsTranscribing(false);
+          audioMicGuard.setMicSessionActive(micSessionIdRef.current, false);
           onErrorRef.current?.(
             err instanceof Error ? err.message : 'تعذر تحليل التسجيل الصوتي.'
           );
-        } finally {
-          setIsTranscribing(false);
         }
       };
 
@@ -199,6 +211,9 @@ export function useSafeSpeechPractice({
       stopCleanup(false);
       return;
     }
+
+    // Ensure any sibling microphone (e.g. main card vs compact repeater) aborts cleanly first
+    audioMicGuard.abortAllMicrophones();
 
     const SpeechRecognition =
       (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
@@ -253,6 +268,7 @@ export function useSafeSpeechPractice({
         const isLastFinal = lastIdx >= 0 && Boolean(e.results[lastIdx]?.isFinal);
         if (isLastFinal && !finalEmittedRef.current) {
           finalEmittedRef.current = true;
+          audioMicGuard.setMicSessionActive(micSessionIdRef.current, false);
           setIsRecording(false);
           recognitionRef.current = null;
           onTranscriptRef.current(combined);
@@ -282,6 +298,7 @@ export function useSafeSpeechPractice({
       };
 
       recog.onend = () => {
+        audioMicGuard.setMicSessionActive(micSessionIdRef.current, false);
         setIsRecording(false);
         recognitionRef.current = null;
         if (
