@@ -667,7 +667,7 @@ export const FlashcardPlayer: React.FC<FlashcardPlayerProps> = ({
           </div>
 
           {/* 3. Phonetic Transliteration (النحكرة) with Show/Hide Self-Test Toggle */}
-          {(currentCard?.nhqra || currentCard?.ipa) && (
+          {(currentCard?.nhqra) && (
             <div className="max-w-2xl mx-auto p-3 rounded-xl bg-[#121212] border border-[#222] space-y-1.5">
               <div className="flex items-center justify-between gap-3">
                 <span className="text-xs font-serif text-[#888]">
@@ -700,11 +700,6 @@ export const FlashcardPlayer: React.FC<FlashcardPlayerProps> = ({
                   {currentCard?.nhqra && (
                     <div className="text-[#c5a059] text-base md:text-lg font-serif font-bold">
                       {currentCard.nhqra}
-                    </div>
-                  )}
-                  {currentCard?.ipa && (
-                    <div className="text-xs text-[#888] font-mono tracking-wider">
-                      IPA: {currentCard.ipa}
                     </div>
                   )}
                 </div>

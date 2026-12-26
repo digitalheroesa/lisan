@@ -72,7 +72,7 @@ export const Header: React.FC<HeaderProps> = ({
       return `ثانوي (${p.secondaryYear || '1AS'}${streamName ? ` • ${streamName}` : ''})`;
     }
     if (p.educationLevel === 'university') {
-      return `جامعي (${p.universityYear || 'L1'} • المركز الجامعي أفلو)`;
+      return `جامعي (${p.universityYear || 'L1'})`;
     }
     return '';
   };
@@ -81,12 +81,17 @@ export const Header: React.FC<HeaderProps> = ({
     <header className="relative z-10 w-full max-w-5xl mx-auto px-4 pt-6 pb-4">
       {/* Top Banner & Academy Brand */}
       <div className="flex flex-col items-center text-center">
-        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#0d0d0d] border border-[#222] text-[#c5a059] text-xs font-semibold shadow-inner mb-3">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#c5a059]" />
-          <span className="uppercase tracking-wider">
-            {isArabic ? 'المنصة الأكاديمية • أكاديمية أبطال ديجيتال' : 'Academic Platform • Digital Heroes Academy'}
-          </span>
-          <Sparkles className="w-3.5 h-3.5 text-[#c5a059]" />
+        <div dir="ltr" className="inline-flex items-center justify-center gap-3 mb-4">
+          <img
+            src={`${import.meta.env.BASE_URL}assets/academydigital-logo.png`}
+            alt="academydigital logo"
+            className="w-14 h-14 md:w-16 md:h-16 object-contain drop-shadow-[0_0_14px_rgba(34,211,238,0.5)] shrink-0"
+          />
+          <div className="inline-flex items-center justify-center px-6 py-2 rounded-full bg-[#060f1e] border-2 border-cyan-400 shadow-[0_0_18px_rgba(34,211,238,0.75),0_0_6px_rgba(56,189,248,0.9),inset_0_0_10px_rgba(34,211,238,0.2)]">
+            <span className="text-xl md:text-2xl font-black tracking-wide text-white drop-shadow-[0_0_10px_rgba(56,189,248,0.6)]">
+              academydigital
+            </span>
+          </div>
         </div>
 
         <h1 className="text-4xl md:text-5xl font-serif font-bold tracking-tight text-white drop-shadow-sm">

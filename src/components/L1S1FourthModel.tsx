@@ -509,11 +509,6 @@ export const L1S1FourthModel: React.FC<L1S1FourthModelProps> = ({
                           {termItem.stress}
                         </div>
                       )}
-                      {termItem.ipa && (
-                        <div className="text-[11px] font-mono text-[#888] mt-0.5">
-                          {termItem.ipa}
-                        </div>
-                      )}
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0">

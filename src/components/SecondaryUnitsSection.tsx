@@ -440,10 +440,6 @@ export const SecondaryUnitsSection: React.FC<SecondaryUnitsSectionProps> = ({
               <p className="text-xs md:text-sm text-[#888] leading-relaxed max-w-3xl">
                 {unit.desc}
               </p>
-
-              <div className="mt-2 text-[11px] text-[#c5a059] font-medium flex items-center gap-1.5 bg-[#080808] px-2.5 py-1 rounded-lg border border-[#1f1f1f] w-fit font-mono">
-                <span>🏛️ {unit.academicRef}</span>
-              </div>
             </div>
           </div>
 

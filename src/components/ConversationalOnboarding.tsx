@@ -228,7 +228,7 @@ export const ConversationalOnboarding: React.FC<ConversationalOnboardingProps> =
         <div className="p-4 rounded-2xl bg-[#121212] border border-[#c5a059]/30 text-center mb-8 relative">
           <div className="text-[#c5a059] text-[11px] font-bold uppercase tracking-widest mb-1 flex items-center justify-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5 text-[#c5a059]" />
-            <span>حكمة الانطلاق • أكاديمية أبطال ديجيتال</span>
+            <span>حكمة الانطلاق • academydigital</span>
           </div>
           <p className="text-sm md:text-base font-serif font-bold text-white tracking-wide leading-relaxed">
             "A journey of a thousand miles begins with a single step, and mastering a language begins with a single word."
@@ -247,8 +247,8 @@ export const ConversationalOnboarding: React.FC<ConversationalOnboardingProps> =
             <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#181818] border border-[#2a2a2a] text-[10px] text-[#c5a059] font-medium mb-1">
               <span>المساعد الذكي للأكاديمية</span>
             </div>
-            <h2 className="text-xl md:text-2xl font-serif font-bold text-white">
-              أكاديمية أبطال ديجيتال — Digital Heroes Academy
+            <h2 className="text-xl md:text-2xl font-black text-white tracking-wide" dir="ltr">
+              academydigital
             </h2>
             <p className="text-xs text-[#888] mt-0.5">
               متخصصة حصرياً في تعليم وتدريب اللغة الإنجليزية وفق منهجية تفاعلية شاملة
@@ -261,7 +261,7 @@ export const ConversationalOnboarding: React.FC<ConversationalOnboardingProps> =
           <div className="space-y-6 text-right">
             <div className="p-5 rounded-2xl bg-[#141414] border border-[#222] space-y-3">
               <div className="text-sm md:text-base font-serif font-bold text-white leading-relaxed">
-                أهلاً بك في أكاديمية أبطال ديجيتال لتعليم اللغة الإنجليزية.
+                أهلاً بك في academydigital لتعليم اللغة الإنجليزية.
               </div>
               <p className="text-xs text-[#aaa] leading-relaxed">
                 أنا مساعدك التعليمي، وسأرافقك خطوة بخطوة في رحلتك لتعلم وإتقان اللغة الإنجليزية (استماعاً، نطقاً، قواعد، ومحادثة).

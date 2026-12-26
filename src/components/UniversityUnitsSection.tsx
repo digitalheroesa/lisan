@@ -106,15 +106,8 @@ export const UniversityUnitsSection: React.FC<UniversityUnitsSectionProps> = ({
                 <span className="font-serif font-bold text-[#c5a059] text-sm md:text-base">
                   منهاج لسان المكيّف — قسم اللغة الإنجليزية ({selectedYear} — Semester {selectedSemester.replace('S', '')}):
                 </span>
-                <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-[10px] font-bold font-mono">
-                  {selectedYear === 'L3'
-                    ? `Licence Year 3 • ${selectedSemester} (المعتمد رسمياً)`
-                    : selectedYear === 'L2'
-                    ? `Licence Year 2 • ${selectedSemester} (المعتمد رسمياً)`
-                    : 'النسخة المقفلة المعتمدة'}
-                </span>
                 <span className="px-2 py-0.5 rounded-md bg-[#161616] text-[#c5a059] border border-[#2a2a2a] text-[10px] font-mono font-bold">
-                  {weekLessons.length} درساً معتمداً ({totalLoadedSentences} بطاقة نشطة)
+                  {weekLessons.length} درساً · {totalLoadedSentences} بطاقة
                 </span>
               </div>
               <p className="text-[#999] text-xs leading-relaxed max-w-2xl">
@@ -264,13 +257,6 @@ export const UniversityUnitsSection: React.FC<UniversityUnitsSectionProps> = ({
               )}
             </div>
           </div>
-
-          <div className="text-[#888] font-sans">
-            المستوى الأكاديمي النشط:{' '}
-            <span className="text-[#c5a059] font-bold font-mono">
-              {selectedYear === 'L2' ? 'Licence Y2 • S3' : selectedYear === 'L1' ? `Licence Y1 • ${selectedSemester}` : selectedYear}
-            </span>
-          </div>
         </div>
       </div>
 
@@ -364,34 +350,7 @@ export const UniversityUnitsSection: React.FC<UniversityUnitsSectionProps> = ({
                   {lesson.description}
                 </p>
 
-                {lesson.academicModule && (
-                  <div className="text-[10px] text-[#c5a059] font-mono flex items-center gap-1.5 bg-[#080808] px-3 py-1 rounded-lg border border-[#1f1f1f] w-fit">
-                    <BookOpen className="w-3 h-3 text-[#c5a059]" />
-                    <span className="truncate max-w-[280px]">{lesson.academicModule}</span>
-                  </div>
-                )}
-
-                <div className="pt-3 border-t border-[#1a1a1a] flex items-center justify-between text-xs text-[#777]">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-white font-bold">{masteredCount}</span>
-                    <span>من أصل</span>
-                    <span className="font-mono text-white font-bold">{totalCards} بطاقة</span>
-                  </div>
-
-                  <div className="flex items-center gap-3">
-                    <div className="w-24 bg-[#141414] h-1.5 rounded-full overflow-hidden border border-[#222]">
-                      <div
-                        className="h-full rounded-full transition-all duration-300 bg-[#c5a059]"
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                    <span className="font-mono text-[11px] text-[#c5a059] font-bold">
-                      {pct}%
-                    </span>
-                  </div>
-                </div>
-
-                <div className="pt-1 flex items-center justify-between">
+                <div className="pt-2 border-t border-[#1a1a1a] flex items-center justify-between">
                   <span className="text-[11px] text-[#666] font-serif">
                     انقر لبدء دراسة ونطق بطاقات وفقرات الدرس
                   </span>
@@ -404,27 +363,6 @@ export const UniversityUnitsSection: React.FC<UniversityUnitsSectionProps> = ({
             );
           })}
 
-          {/* Semester Fully Injected Badge */}
-          {weekLessons.length === 45 && (
-            <div className="p-5 md:p-6 rounded-2xl border border-emerald-500/30 bg-emerald-950/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="flex items-center gap-3.5">
-                <div className="w-12 h-12 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-2xl shrink-0">
-                  ✅
-                </div>
-                <div>
-                  <h3 className="text-sm md:text-base font-serif font-bold text-emerald-400">
-                    تم إتمام وحقن كامل خطة السداسي ({selectedYear} · {selectedSemester})
-                  </h3>
-                  <p className="text-xs text-[#888] mt-0.5 leading-relaxed font-serif">
-                    45 درساً رسمياً • 15 أسبوعاً كاملاً • 360 بطاقة تدريبية نشطة وفق الوثيقة الرسمية لجامعة أفلو بنسبة 100%.
-                  </p>
-                </div>
-              </div>
-              <span className="px-3 py-1.5 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-xs font-mono font-bold shrink-0 self-start sm:self-auto">
-                100% مكتمل ومتاح
-              </span>
-            </div>
-          )}
         </div>
       )}
     </div>

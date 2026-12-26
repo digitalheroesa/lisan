@@ -11,8 +11,7 @@ import {
   CheckCircle,
   AlertTriangle,
   Sparkles,
-  ShieldCheck,
-  ChevronLeft
+  ShieldCheck
 } from 'lucide-react';
 
 interface StudentProfilesModalProps {
@@ -255,13 +254,12 @@ export const StudentProfilesModal: React.FC<StudentProfilesModalProps> = ({
               </label>
             </div>
 
-            {/* Data Loss & Privacy Warning Notice */}
+            {/* Automatic Save Notice */}
             <div className="p-3.5 rounded-xl bg-[#0a0a0a] border border-[#222] text-[11px] text-[#777] leading-relaxed flex items-start gap-2">
               <ShieldCheck className="w-4 h-4 text-[#c5a059] shrink-0 mt-0.5" />
               <span>
-                <strong>حماية البيانات والخصوصية المحلية:</strong> تقدمك محفوظ على هذا المتصفح وهذا
-                الجهاز حصرياً، ولا يتم نقل أي بيانات لخوادم خارجية. يُنصح بتصدير نسخة احتياطية من
-                الملف (JSON) بانتظام.
+                <strong>الحفظ التلقائي المستمر:</strong> بمجرد تسجيل اسمك يتم حفظ ملفك وتحديثات
+                تقدمك تلقائياً وبشكل مستمر. يمكنك أيضاً تصدير نسخة احتياطية (JSON) في أي وقت.
               </span>
             </div>
           </div>

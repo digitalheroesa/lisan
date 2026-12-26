@@ -434,19 +434,6 @@ export const SecondaryYearsSelector: React.FC<SecondaryYearsSelectorProps> = ({
                   </p>
                 </div>
               </div>
-
-              {activeProfile?.secondaryYear && (
-                <div className="p-3 rounded-xl bg-[#141414]/90 border border-emerald-500/30 text-center sm:text-left shrink-0">
-                  <span className="text-[10px] text-[#888] block">المستوى المحدد في حسابك:</span>
-                  <span className="font-serif font-bold text-sm text-emerald-400">
-                    {activeProfile.secondaryYear === '1AS'
-                      ? 'الأولى ثانوي (1AS)'
-                      : activeProfile.secondaryYear === '2AS'
-                      ? 'الثانية ثانوي (2AS)'
-                      : 'الثالثة ثانوي (3AS)'}
-                  </span>
-                </div>
-              )}
             </div>
           </div>
 
@@ -501,10 +488,6 @@ export const SecondaryYearsSelector: React.FC<SecondaryYearsSelectorProps> = ({
                         <p className="text-xs md:text-sm text-[#888] leading-relaxed max-w-2xl">
                           {year.desc}
                         </p>
-
-                        <div className="mt-2 text-[11px] text-[#c5a059] font-medium flex items-center gap-1.5 bg-[#080808] px-2.5 py-1 rounded-lg border border-[#1f1f1f] w-fit font-mono">
-                          <span>🏛️ {year.academicRef}</span>
-                        </div>
                       </div>
                     </div>
 
@@ -645,10 +628,6 @@ export const SecondaryYearsSelector: React.FC<SecondaryYearsSelectorProps> = ({
                       <p className="text-xs md:text-sm text-[#888] leading-relaxed max-w-2xl">
                         {stream.desc}
                       </p>
-
-                      <div className="mt-2 text-[11px] text-[#c5a059] font-medium flex items-center gap-1.5 bg-[#080808] px-2.5 py-1 rounded-lg border border-[#1f1f1f] w-fit font-mono">
-                        <span>🏛️ {stream.academicRef}</span>
-                      </div>
                     </div>
                   </div>
 
@@ -773,13 +752,6 @@ export const SecondaryYearsSelector: React.FC<SecondaryYearsSelectorProps> = ({
                     <p className="text-xs md:text-sm text-[#888] leading-relaxed">
                       المقرر الدراسي الرسمي لمادة اللغة الإنجليزية لوزارة التربية الوطنية — الوحدات والكفاءات البيداغوجية المستهدفة وفق الشعبة المختارة.
                     </p>
-
-                    <div className="mt-2 text-[11px] text-[#c5a059] font-medium flex items-center gap-1.5 bg-[#080808] px-2.5 py-1 rounded-lg border border-[#1f1f1f] w-fit font-mono">
-                      <span>
-                        🏛️ الكتاب المدرسي المقرر (
-                        {selectedYear === '2AS' ? 'Getting Through 2AS' : 'New Prospects 3AS'})
-                      </span>
-                    </div>
                   </div>
                 </div>
 
@@ -1175,43 +1147,16 @@ export const SecondaryYearsSelector: React.FC<SecondaryYearsSelectorProps> = ({
                                     <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-lg border ${unit.badgeColor}`}>
                                       {unit.badge}
                                     </span>
-
-                                    {pct === 100 && (
-                                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-500/10 border border-emerald-500/40 text-[10px] font-bold text-emerald-400">
-                                        <CheckCircle className="w-3 h-3" />
-                                        <span>مكتمل 100%</span>
-                                      </span>
-                                    )}
                                   </div>
 
                                   <p className="text-xs md:text-sm text-[#888] leading-relaxed max-w-2xl">
                                     {unit.desc}
                                   </p>
-
-                                  {unit.academicRef && (
-                                    <div className="mt-2 text-[11px] text-[#c5a059] font-medium flex items-center gap-1.5 bg-[#080808] px-2.5 py-1 rounded-lg border border-[#1f1f1f] w-fit font-mono">
-                                      <span>🏛️ {unit.academicRef}</span>
-                                    </div>
-                                  )}
                                 </div>
                               </div>
 
-                              {/* Progress bar and Entry CTA */}
-                              <div className="flex md:flex-col items-center md:items-start justify-between md:justify-center gap-3 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-[#1f1f1f]">
-                                <div className="text-left">
-                                  <div className="text-xs text-[#888] font-medium">
-                                    {unit.completedCount} من {unit.lessonsCount} درس مكتمل ({unit.totalCards} كلمة وجملة)
-                                  </div>
-                                  <div className="w-32 md:w-36 h-1.5 bg-[#1a1a1a] rounded-full mt-1.5 overflow-hidden border border-[#222]">
-                                    <div
-                                      className="h-full rounded-full transition-all duration-500"
-                                      style={{
-                                        width: `${pct}%`,
-                                        backgroundColor: unit.accentColor
-                                      }}
-                                    />
-                                  </div>
-                                </div>
+                              {/* Entry CTA */}
+                              <div className="flex items-center justify-end gap-3 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-[#1f1f1f]">
 
                                 <div className="flex items-center gap-2">
                                   <button
@@ -1308,43 +1253,16 @@ export const SecondaryYearsSelector: React.FC<SecondaryYearsSelectorProps> = ({
                                     <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-lg border ${unit.badgeColor}`}>
                                       {unit.badge}
                                     </span>
-
-                                    {pct === 100 && (
-                                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-500/10 border border-emerald-500/40 text-[10px] font-bold text-emerald-400">
-                                        <CheckCircle className="w-3 h-3" />
-                                        <span>مكتمل 100%</span>
-                                      </span>
-                                    )}
                                   </div>
 
                                   <p className="text-xs md:text-sm text-[#888] leading-relaxed max-w-2xl">
                                     {unit.desc}
                                   </p>
-
-                                  {unit.academicRef && (
-                                    <div className="mt-2 text-[11px] text-[#c5a059] font-medium flex items-center gap-1.5 bg-[#080808] px-2.5 py-1 rounded-lg border border-[#1f1f1f] w-fit font-mono">
-                                      <span>🏛️ {unit.academicRef}</span>
-                                    </div>
-                                  )}
                                 </div>
                               </div>
 
-                              {/* Progress bar and Entry CTA */}
-                              <div className="flex md:flex-col items-center md:items-start justify-between md:justify-center gap-3 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-[#1f1f1f]">
-                                <div className="text-left">
-                                  <div className="text-xs text-[#888] font-medium">
-                                    {unit.completedCount} من {unit.lessonsCount} درس مكتمل ({unit.totalCards} كلمة وجملة)
-                                  </div>
-                                  <div className="w-32 md:w-36 h-1.5 bg-[#1a1a1a] rounded-full mt-1.5 overflow-hidden border border-[#222]">
-                                    <div
-                                      className="h-full rounded-full transition-all duration-500"
-                                      style={{
-                                        width: `${pct}%`,
-                                        backgroundColor: unit.accentColor
-                                      }}
-                                    />
-                                  </div>
-                                </div>
+                              {/* Entry CTA */}
+                              <div className="flex items-center justify-end gap-3 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-[#1f1f1f]">
 
                                 <div className="flex items-center gap-2">
                                   <button

@@ -53,7 +53,6 @@ export const InteractiveRhetoricCard: React.FC<InteractiveRhetoricCardProps> = (
   en,
   ar,
   nhqra,
-  ipa,
   rhetoricalTip,
   subTitle,
   badge,
@@ -325,11 +324,6 @@ export const InteractiveRhetoricCard: React.FC<InteractiveRhetoricCardProps> = (
             <span>النطق بالحروف العربية:</span>
             <span className="font-bold text-sm tracking-wide text-amber-300">{nhqra}</span>
           </div>
-        )}
-        {ipa && (
-          <p className="text-[11px] text-[#888] font-mono dir-ltr text-left" dir="ltr">
-            IPA: {ipa}
-          </p>
         )}
         <p className="text-sm md:text-base font-serif font-semibold text-white/90 leading-relaxed pt-1">
           {ar}

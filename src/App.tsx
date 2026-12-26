@@ -31,9 +31,27 @@ import { StudentProfilesModal } from './components/StudentProfilesModal';
 import { ChangeLevelModal } from './components/ChangeLevelModal';
 import { ProgressDashboardModal } from './components/ProgressDashboardModal';
 import { RhetoricSection } from './components/RhetoricSection';
+import type { User } from 'firebase/auth';
 import { audioMicGuard } from './utils/audioMicGuard';
 import { FennecProvider } from './hooks/useFennec';
 import { FennecDock } from './components/fennec/FennecDock';
+import { GoogleDriveWorkspace } from './components/GoogleDriveWorkspace';
+import {
+  googleSignIn,
+  initAuth,
+  invalidateAccessToken,
+  isAuthorizedOwnerEmail,
+  logout
+} from './services/googleDriveAuth';
+import {
+  findOrCreateFolder,
+  findFileByNameInFolder,
+  uploadDriveFile,
+  updateDriveFileContent,
+  LISAN_BACKUP_FOLDER_NAME,
+  ALL_PROFILES_BACKUP_FILENAME,
+  ALL_PROFILES_BUNDLE_FORMAT
+} from './services/googleDriveApi';
 
 const STORAGE_PROFILES_KEY = 'lisan_academy_profiles_v3';
 const STORAGE_ACTIVE_ID_KEY = 'lisan_academy_active_id_v3';
@@ -156,13 +174,254 @@ export default function App() {
   const [isFavoritesOpen, setIsFavoritesOpen] = useState(false);
   const [isStreakModalOpen, setIsStreakModalOpen] = useState(false);
   const [isRhetoricOpen, setIsRhetoricOpen] = useState(false);
+  const [isDriveOpen, setIsDriveOpen] = useState(false);
 
-  // Save profiles whenever they change
+  // Developer-only access to Google Drive panel (hidden from students)
+  const [isDevDriveAvailable, setIsDevDriveAvailable] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    const host = window.location.hostname;
+    return (
+      host.includes('ais-dev-') ||
+      host === 'localhost' ||
+      host === '127.0.0.1'
+    );
+  });
+
+  // Keyboard shortcut Ctrl+Shift+D to unlock & open developer Drive panel
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'd') {
+        e.preventDefault();
+        setIsDevDriveAvailable(true);
+        setIsDriveOpen(true);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  // Google Drive Auth State (access token held in memory only)
+  const [isCheckingAuth, setIsCheckingAuth] = useState(true);
+  const [needsAuth, setNeedsAuth] = useState(true);
+  const [driveToken, setDriveToken] = useState<string | null>(null);
+  const [driveUser, setDriveUser] = useState<User | null>(null);
+  const [isLoggingInDrive, setIsLoggingInDrive] = useState(false);
+  const [authNotice, setAuthNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    const unsubscribe = initAuth(
+      (signedInUser, accessToken) => {
+        setDriveUser(signedInUser);
+        setDriveToken(accessToken);
+        setNeedsAuth(false);
+        setIsCheckingAuth(false);
+      },
+      () => {
+        setDriveUser(null);
+        setDriveToken(null);
+        setNeedsAuth(true);
+        setIsCheckingAuth(false);
+      }
+    );
+    return unsubscribe;
+  }, []);
+
+  const handleDriveSignIn = async () => {
+    setIsLoggingInDrive(true);
+    setAuthNotice(null);
+    try {
+      const result = await googleSignIn();
+      if (result) {
+        setDriveToken(result.accessToken);
+        setDriveUser(result.user);
+        setNeedsAuth(false);
+      }
+    } catch (err: unknown) {
+      const code =
+        err && typeof err === 'object' && 'code' in err
+          ? String((err as { code?: unknown }).code)
+          : '';
+      if (code === 'auth/unauthorized-owner') {
+        setAuthNotice(
+          languageMode === 'ar'
+            ? 'تم رفض الدخول: الحفظ والربط مقفل حصرياً على حساب المالك المصرح به فقط ولا يمكن تغييره.'
+            : 'Sign-in rejected: backup and sync are strictly locked to the authorized owner account.'
+        );
+      } else if (code === 'auth/unauthorized-domain') {
+        setAuthNotice(
+          languageMode === 'ar'
+            ? 'هذا النطاق (الرابط الحالي) غير مُضاف ضمن النطاقات المصرح بها (Authorized Domains) في Firebase Auth. افتح المنصة من رابطها الرسمي أو أضف النطاق في إعدادات Firebase.'
+            : 'This domain is not listed under Authorized Domains in Firebase Auth. Open the app from its authorized URL or add this domain in Firebase settings.'
+        );
+      } else if (code === 'auth/popup-blocked') {
+        setAuthNotice(
+          languageMode === 'ar'
+            ? 'قام المتصفح بحظر نافذة تسجيل الدخول المنبثقة. اسمح بالنوافذ المنبثقة لهذا الموقع ثم أعد المحاولة.'
+            : 'Your browser blocked the sign-in pop-up. Allow pop-ups for this site and try again.'
+        );
+      } else if (
+        code === 'auth/popup-closed-by-user' ||
+        code === 'auth/cancelled-popup-request'
+      ) {
+        setAuthNotice(
+          languageMode === 'ar'
+            ? 'تم إغلاق نافذة تسجيل الدخول قبل الإكمال. اضغط Sign in with Google للمحاولة مجدداً.'
+            : 'Sign-in pop-up was closed before finishing. Click Sign in with Google to try again.'
+        );
+      } else {
+        setAuthNotice(
+          languageMode === 'ar'
+            ? 'تعذر إكمال تسجيل الدخول بحساب Google المالك. تحقق من اتصال الإنترنت أو إعدادات OAuth.'
+            : 'Could not complete Google sign-in for the owner account. Check your connection or OAuth settings.'
+        );
+      }
+    } finally {
+      setIsLoggingInDrive(false);
+    }
+  };
+
+  const handleDriveSignOut = async () => {
+    await logout();
+    setDriveUser(null);
+    setDriveToken(null);
+    setNeedsAuth(true);
+    setAuthNotice(null);
+  };
+
+  const handleDriveSessionExpired = (message?: string) => {
+    invalidateAccessToken();
+    setDriveToken(null);
+    setNeedsAuth(true);
+    setAuthNotice(
+      message ||
+        (languageMode === 'ar'
+          ? 'انتهت صلاحية الجلسة. يرجى إعادة تسجيل الدخول بحساب Google.'
+          : 'Session expired. Please sign in with Google again.')
+    );
+  };
+
+  // Save profiles locally AND continuously auto-sync to server student records file
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_PROFILES_KEY, JSON.stringify(profiles));
     } catch {}
+
+    if (profiles.length === 0) return;
+    const timer = window.setTimeout(() => {
+      fetch('/api/students/sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ profiles })
+      }).catch(() => {
+        // Ignore gracefully when running without backend (e.g. static host)
+      });
+    }, 700);
+
+    return () => window.clearTimeout(timer);
   }, [profiles]);
+
+  // Automatically sync all student records into the locked owner's Google Drive when owner session is active
+  useEffect(() => {
+    if (needsAuth || !driveToken || !isAuthorizedOwnerEmail(driveUser?.email) || profiles.length === 0) {
+      return;
+    }
+
+    const timer = window.setTimeout(async () => {
+      try {
+        // Merge with server records so students from other devices are included too
+        let mergedProfiles: StudentProfile[] = profiles;
+        try {
+          const resp = await fetch('/api/students');
+          if (resp.ok) {
+            const payload = await resp.json();
+            if (Array.isArray(payload?.profiles) && payload.profiles.length > 0) {
+              const map = new Map<string, StudentProfile>();
+              for (const p of payload.profiles as StudentProfile[]) map.set(p.id, p);
+              for (const p of profiles) {
+                const prev = map.get(p.id);
+                if (!prev) {
+                  map.set(p.id, p);
+                } else {
+                  const prevTime = prev.lastLoginAt ? Date.parse(prev.lastLoginAt) : 0;
+                  const nextTime = p.lastLoginAt ? Date.parse(p.lastLoginAt) : 0;
+                  if (!Number.isFinite(prevTime) || (Number.isFinite(nextTime) && nextTime >= prevTime)) {
+                    map.set(p.id, p);
+                  }
+                }
+              }
+              mergedProfiles = Array.from(map.values());
+            }
+          }
+        } catch {
+          // Fallback to local profiles if server endpoint is unavailable
+        }
+
+        const folder = await findOrCreateFolder(driveToken, LISAN_BACKUP_FOLDER_NAME, 'root');
+        const existing = await findFileByNameInFolder(driveToken, ALL_PROFILES_BACKUP_FILENAME, folder.id);
+        const content = JSON.stringify(
+          {
+            format: ALL_PROFILES_BUNDLE_FORMAT,
+            exportedAt: new Date().toISOString(),
+            count: mergedProfiles.length,
+            profiles: mergedProfiles
+          },
+          null,
+          2
+        );
+
+        if (existing) {
+          await updateDriveFileContent(driveToken, existing.id, content, 'application/json');
+        } else {
+          await uploadDriveFile(driveToken, {
+            name: ALL_PROFILES_BACKUP_FILENAME,
+            mimeType: 'application/json',
+            content,
+            parentId: folder.id
+          });
+        }
+      } catch {
+        // Silent background sync: manual Drive panel handles auth expiry notices
+      }
+    }, 2500);
+
+    return () => window.clearTimeout(timer);
+  }, [profiles, driveToken, driveUser, needsAuth]);
+
+  // When developer opens the Drive panel, pull latest auto-saved student records
+  useEffect(() => {
+    if (!isDriveOpen) return;
+    let cancelled = false;
+    fetch('/api/students')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload) => {
+        if (cancelled || !payload || !Array.isArray(payload.profiles) || payload.profiles.length === 0) {
+          return;
+        }
+        setProfiles((prev) => {
+          const map = new Map<string, StudentProfile>();
+          for (const p of prev) map.set(p.id, p);
+          for (const incoming of payload.profiles as StudentProfile[]) {
+            const existing = map.get(incoming.id);
+            if (!existing) {
+              map.set(incoming.id, incoming);
+            } else {
+              const prevTime = existing.lastLoginAt ? Date.parse(existing.lastLoginAt) : 0;
+              const nextTime = incoming.lastLoginAt ? Date.parse(incoming.lastLoginAt) : 0;
+              if (!Number.isFinite(prevTime) || (Number.isFinite(nextTime) && nextTime > prevTime)) {
+                map.set(incoming.id, incoming);
+              }
+            }
+          }
+          return Array.from(map.values());
+        });
+      })
+      .catch(() => {
+        // Static hosting fallback: keep local profiles
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isDriveOpen]);
 
   // Save activeProfileId whenever it changes
   useEffect(() => {
@@ -387,6 +646,37 @@ export default function App() {
       return [...prev, imported];
     });
     setActiveProfileId(imported.id);
+    setData({
+      stats: imported.stats || defaultStats,
+      progress: imported.progress || {},
+      favorites: imported.favorites || []
+    });
+  };
+
+  // Import Multiple Profiles (merge from Google Drive full backup bundle)
+  const handleImportMultipleProfiles = (incoming: StudentProfile[]) => {
+    if (!Array.isArray(incoming) || incoming.length === 0) return;
+    setProfiles((prev) => {
+      const next = [...prev];
+      for (const item of incoming) {
+        const existsIndex = next.findIndex((p) => p.id === item.id);
+        if (existsIndex >= 0) {
+          next[existsIndex] = item;
+        } else {
+          next.push(item);
+        }
+      }
+      return next;
+    });
+    const updatedActive = incoming.find((p) => p.id === activeProfileId) || incoming[0];
+    if (updatedActive) {
+      setActiveProfileId(updatedActive.id);
+      setData({
+        stats: updatedActive.stats || defaultStats,
+        progress: updatedActive.progress || {},
+        favorites: updatedActive.favorites || []
+      });
+    }
   };
 
   // Reset Progress
@@ -679,13 +969,29 @@ export default function App() {
       {/* Footer (hidden in isolated learning card mode) */}
       {!isCardFocusMode && (
         <footer className="relative z-10 w-full py-4 text-center text-xs text-[#666] border-t border-[#1f1f1f] bg-[#050505] tracking-wide">
-          <span>جميع الحقوق محفوظة للمنصة الأكاديمية • أكاديمية أبطال ديجيتال (لسان) • </span>
+          <span>جميع الحقوق محفوظة لمنصة </span>
+          <span className="font-bold text-white" dir="ltr">
+            academydigital
+          </span>
+          <span> (لسان) • </span>
           <button
             onClick={() => setIsAcademicGuideOpen(true)}
             className="text-[#c5a059] hover:text-[#d4af37] hover:underline inline-block font-serif font-medium cursor-pointer"
           >
             المركز الجامعي شريف بوشوشة — أفلو (LMD MESRS)
           </button>
+          {isDevDriveAvailable && (
+            <>
+              <span> • </span>
+              <button
+                type="button"
+                onClick={() => setIsDriveOpen(true)}
+                className="text-[#555] hover:text-[#c5a059] hover:underline inline-block text-[11px] cursor-pointer"
+              >
+                {!needsAuth && driveToken ? 'إدارة النسخ الاحتياطي (Drive · متصل)' : 'إدارة النسخ الاحتياطي (المطور)'}
+              </button>
+            </>
+          )}
         </footer>
       )}
 
@@ -760,6 +1066,25 @@ export default function App() {
           }));
         }}
       />
+        <GoogleDriveWorkspace
+          isOpen={isDriveOpen}
+          onClose={() => setIsDriveOpen(false)}
+          languageMode={languageMode}
+          isCheckingAuth={isCheckingAuth}
+          needsAuth={needsAuth}
+          user={driveUser}
+          accessToken={driveToken}
+          isLoggingIn={isLoggingInDrive}
+          authNotice={authNotice}
+          onSignIn={handleDriveSignIn}
+          onSignOut={handleDriveSignOut}
+          onSessionExpired={handleDriveSessionExpired}
+          profiles={profiles}
+          activeProfile={activeProfile}
+          favorites={activeFavorites}
+          onImportProfile={handleImportProfile}
+          onImportMultipleProfiles={handleImportMultipleProfiles}
+        />
         <FennecDock />
       </div>
     </FennecProvider>

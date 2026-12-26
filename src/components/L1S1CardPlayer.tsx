@@ -475,11 +475,6 @@ export const L1S1CardPlayer: React.FC<L1S1CardPlayerProps> = ({
                   <span className="text-[11px] font-mono text-[#c5a059] font-bold px-2 py-0.5 rounded bg-[#1f1a10] border border-[#c5a059]/30">
                     الجملة (Sentence):
                   </span>
-                  {currentCard.ipa && (
-                    <span className="text-xs text-[#a0a0a0] font-mono tracking-wide px-2 py-0.5 rounded bg-[#111] border border-[#222]">
-                      {currentCard.ipa}
-                    </span>
-                  )}
                 </div>
 
                 <div className="flex items-center gap-1.5">

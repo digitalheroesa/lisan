@@ -215,15 +215,6 @@ export const MiddleYearsSelector: React.FC<MiddleYearsSelectorProps> = ({
               </p>
             </div>
           </div>
-
-          {activeProfile?.middleYear && (
-            <div className="p-3 rounded-xl bg-[#141414]/90 border border-sky-500/30 text-center sm:text-left shrink-0">
-              <div className="text-[10px] text-[#888] font-medium">سنتك الدراسية الحالية</div>
-              <div className="text-sm font-serif font-bold text-sky-300">
-                السنة {activeProfile.middleYear === '1AM' ? 'الأولى' : activeProfile.middleYear === '2AM' ? 'الثانية' : activeProfile.middleYear === '3AM' ? 'الثالثة' : 'الرابعة'} متوسط ({activeProfile.middleYear})
-              </div>
-            </div>
-          )}
         </div>
       </div>
 
@@ -239,10 +230,6 @@ export const MiddleYearsSelector: React.FC<MiddleYearsSelectorProps> = ({
 
         <div className="grid grid-cols-1 gap-4">
           {yearCards.map((card) => {
-            const pct = card.lessonsCount > 0
-              ? Math.round((card.completedCount / card.lessonsCount) * 100)
-              : 0;
-
             return (
               <div
                 key={card.id}
@@ -278,13 +265,6 @@ export const MiddleYearsSelector: React.FC<MiddleYearsSelectorProps> = ({
                           {card.badge}
                         </span>
 
-                        {card.isReady && pct === 100 && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-500/10 border border-emerald-500/40 text-[10px] font-bold text-emerald-400">
-                            <CheckCircle className="w-3 h-3" />
-                            <span>مكتمل 100%</span>
-                          </span>
-                        )}
-
                         {!card.isReady && (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-[10px] font-bold text-amber-300">
                             <Clock className="w-3 h-3" />
@@ -296,43 +276,11 @@ export const MiddleYearsSelector: React.FC<MiddleYearsSelectorProps> = ({
                       <p className="text-xs md:text-sm text-[#888] leading-relaxed max-w-2xl">
                         {card.desc}
                       </p>
-
-                      {card.academicRef && (
-                        <div className="mt-2 text-[11px] text-[#c5a059] font-medium flex items-center gap-1.5 bg-[#080808] px-2.5 py-1 rounded-lg border border-[#1f1f1f] w-fit font-mono">
-                          <span>🏛️ {card.academicRef}</span>
-                        </div>
-                      )}
                     </div>
                   </div>
 
-                  {/* Progress bar and Entry CTA */}
-                  <div className="flex md:flex-col items-center md:items-start justify-between md:justify-center gap-3 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-[#1f1f1f]">
-                    {card.isReady ? (
-                      <div className="text-left">
-                        <div className="text-xs text-[#888] font-medium">
-                          {card.completedCount} من {card.lessonsCount} درس مكتمل ({card.totalCards} كلمة وجملة)
-                        </div>
-                        <div className="w-32 md:w-36 h-1.5 bg-[#1a1a1a] rounded-full mt-1.5 overflow-hidden border border-[#222]">
-                          <div
-                            className="h-full rounded-full transition-all duration-500"
-                            style={{
-                              width: `${pct}%`,
-                              backgroundColor: card.accentColor
-                            }}
-                          />
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="text-left">
-                        <div className="text-xs text-amber-400/90 font-serif font-bold">
-                          الدروس قيد الإعداد — قريبًا
-                        </div>
-                        <div className="text-[11px] text-[#666] mt-0.5">
-                          وفق منهاج وزارة التربية الوطنية
-                        </div>
-                      </div>
-                    )}
-
+                  {/* Entry CTA */}
+                  <div className="flex items-center justify-end gap-3 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-[#1f1f1f]">
                     <div className="flex items-center gap-1 text-xs font-serif font-bold text-sky-400 group-hover:text-white transition-colors">
                       <span>{card.isReady ? 'دخول السنة الدراسية' : 'عرض التفاصيل'}</span>
                       <ChevronLeft className="w-4 h-4 transform group-hover:-translate-x-1 transition-transform" />

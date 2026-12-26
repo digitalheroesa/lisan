@@ -472,16 +472,6 @@ export const LessonList: React.FC<LessonListProps> = ({
               )}
             </>
           )}
-
-          {isUniversity && (
-            <button
-              onClick={onOpenAcademicGuide}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#141414] border border-[#2a2a2a] hover:border-[#c5a059] text-[#c5a059] hover:text-white text-xs font-serif font-bold transition-all cursor-pointer"
-            >
-              <GraduationCap className="w-3.5 h-3.5 text-[#c5a059]" />
-              <span>توثيق المنهج الجامعي (CU-Aflou MESRS)</span>
-            </button>
-          )}
         </div>
       </div>
 

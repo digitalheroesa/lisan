@@ -91,8 +91,8 @@ export const ProgressDashboardModal: React.FC<ProgressDashboardModalProps> = ({
                 <h3 className="text-lg font-serif font-bold text-white">
                   لوحة إنجازات الطالب: {profile.name}
                 </h3>
-                <span className="px-2 py-0.5 rounded bg-[#c5a059]/20 text-[#c5a059] text-[10px] font-bold">
-                  أكاديمية أبطال ديجيتال
+                <span className="px-2 py-0.5 rounded bg-[#060f1e] border border-cyan-400/70 text-white text-[10px] font-black" dir="ltr">
+                  academydigital
                 </span>
               </div>
               <p className="text-xs text-[#888] mt-0.5">

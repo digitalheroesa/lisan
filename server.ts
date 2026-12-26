@@ -98,6 +98,115 @@ async function startServer() {
     res.json({ ok: true, aiConfigured: Boolean(process.env.GEMINI_API_KEY) });
   });
 
+  // Persistent automatic student records store (JSON file updated continuously)
+  const studentsDataDir = path.resolve(__dirname, 'data');
+  const studentsFilePath = path.join(studentsDataDir, 'students_records.json');
+
+  interface StoredStudentRecord {
+    id: string;
+    name: string;
+    secretCode: string;
+    educationLevel: string;
+    lastLoginAt?: string;
+    [key: string]: unknown;
+  }
+
+  function isValidStudentRecord(value: unknown): value is StoredStudentRecord {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+    const obj = value as Record<string, unknown>;
+    return (
+      typeof obj.id === 'string' &&
+      obj.id.trim().length > 0 &&
+      obj.id.length <= 120 &&
+      typeof obj.name === 'string' &&
+      obj.name.trim().length > 0 &&
+      obj.name.length <= 160 &&
+      typeof obj.secretCode === 'string' &&
+      obj.secretCode.length <= 32 &&
+      typeof obj.educationLevel === 'string' &&
+      obj.educationLevel.length <= 40
+    );
+  }
+
+  function readStudentsStore(): { profiles: StoredStudentRecord[]; updatedAt: string | null } {
+    try {
+      if (!fs.existsSync(studentsFilePath)) {
+        return { profiles: [], updatedAt: null };
+      }
+      const raw = fs.readFileSync(studentsFilePath, 'utf8');
+      const parsed = JSON.parse(raw);
+      const profiles = Array.isArray(parsed?.profiles)
+        ? parsed.profiles.filter(isValidStudentRecord)
+        : [];
+      return {
+        profiles,
+        updatedAt: typeof parsed?.updatedAt === 'string' ? parsed.updatedAt : null
+      };
+    } catch {
+      return { profiles: [], updatedAt: null };
+    }
+  }
+
+  function writeStudentsStore(profiles: StoredStudentRecord[]): string {
+    const updatedAt = new Date().toISOString();
+    fs.mkdirSync(studentsDataDir, { recursive: true });
+    const tmpPath = `${studentsFilePath}.tmp`;
+    fs.writeFileSync(tmpPath, JSON.stringify({ updatedAt, profiles }, null, 2), 'utf8');
+    fs.renameSync(tmpPath, studentsFilePath);
+    return updatedAt;
+  }
+
+  app.get('/api/students', (_req: Request, res: Response) => {
+    const store = readStudentsStore();
+    res.json(store);
+  });
+
+  app.post('/api/students/sync', (req: Request, res: Response) => {
+    try {
+      const incomingRaw: unknown[] = Array.isArray(req.body?.profiles)
+        ? req.body.profiles
+        : req.body?.profile
+        ? [req.body.profile]
+        : [];
+
+      if (incomingRaw.length === 0) {
+        res.status(400).json({ error: 'لا توجد بيانات طلاب صالحة للمزامنة.' });
+        return;
+      }
+
+      const validIncoming = incomingRaw.filter(isValidStudentRecord).slice(0, 500);
+      if (validIncoming.length === 0) {
+        res.status(400).json({ error: 'بنية بيانات الطالب غير صالحة.' });
+        return;
+      }
+
+      const current = readStudentsStore();
+      const map = new Map<string, StoredStudentRecord>();
+      for (const existing of current.profiles) {
+        map.set(existing.id, existing);
+      }
+
+      for (const item of validIncoming) {
+        const prev = map.get(item.id);
+        if (!prev) {
+          map.set(item.id, item);
+        } else {
+          const prevTime = prev.lastLoginAt ? Date.parse(prev.lastLoginAt) : 0;
+          const nextTime = item.lastLoginAt ? Date.parse(item.lastLoginAt) : 0;
+          if (!Number.isFinite(prevTime) || (Number.isFinite(nextTime) && nextTime >= prevTime)) {
+            map.set(item.id, item);
+          }
+        }
+      }
+
+      const merged = Array.from(map.values());
+      const updatedAt = writeStudentsStore(merged);
+      res.json({ ok: true, count: merged.length, updatedAt });
+    } catch {
+      res.status(500).json({ error: 'تعذر حفظ بيانات الطلاب تلقائياً.' });
+    }
+  });
+
   // Translate / polish Arabic or English composed text + generate Arabic phonetics & IPA
   app.post('/api/rhetoric/compose', async (req: Request, res: Response) => {
     const rawText = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
