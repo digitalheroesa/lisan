@@ -12,7 +12,6 @@ import { useSafeSpeechPractice } from '../utils/useSafeSpeechPractice';
 import { PronunciationDiffView } from './PronunciationDiffView';
 import { sounds } from '../utils/audioEffects';
 import { fireCardMasteredBurst } from '../utils/confettiEffects';
-import { useFennec } from '../hooks/useFennec';
 import {
   Volume2,
   Mic,
@@ -76,16 +75,6 @@ export const L1S1CardPlayer: React.FC<L1S1CardPlayerProps> = ({
   }>({});
 
   const { isSystemSpeaking, isEchoCooldown, isMicLocked } = useAudioMicState();
-  const {
-    registerPracticeHost,
-    notifyListeningStart,
-    notifyListeningStop,
-    notifyEvaluation,
-    resetTargetState,
-  } = useFennec();
-
-  useEffect(() => registerPracticeHost(), [registerPracticeHost]);
-  useEffect(() => () => resetTargetState(), [resetTargetState]);
 
   // Sync progress on card change
   useEffect(() => {
@@ -93,8 +82,7 @@ export const L1S1CardPlayer: React.FC<L1S1CardPlayerProps> = ({
     setProgress(prog);
     setPronResults({});
     setActiveRecordingKey(null);
-    resetTargetState();
-  }, [currentCard.id, profileId, resetTargetState]);
+  }, [currentCard.id, profileId]);
 
   // Load voices for SpeechSynthesis (preserving existing voices and natural defaults)
   useEffect(() => {
@@ -166,23 +154,6 @@ export const L1S1CardPlayer: React.FC<L1S1CardPlayerProps> = ({
 
     setProgress(updated);
     checkIfCardNewlyCompleted(updated);
-
-    const targetTextForKey =
-      key === 's1'
-        ? currentCard.sentence || currentCard.s1
-        : key === 's2'
-        ? currentCard.s2 || ''
-        : currentCard.p;
-
-    notifyEvaluation({
-      targetKey: `l1s1_${currentCard.id}_${key}`,
-      targetText: targetTextForKey,
-      result: res,
-      callbacks: {
-        onListenNormal: () => speakText(targetTextForKey, false),
-        onListenSlow: () => speakText(targetTextForKey, true),
-      },
-    });
   };
 
   const {
@@ -225,14 +196,6 @@ export const L1S1CardPlayer: React.FC<L1S1CardPlayerProps> = ({
       pendingKeyRef.current = null;
     },
   });
-
-  useEffect(() => {
-    if (isSafeRecording) {
-      notifyListeningStart();
-    } else {
-      notifyListeningStop();
-    }
-  }, [isSafeRecording, notifyListeningStart, notifyListeningStop]);
 
   const liveS1Preview = useMemo(
     () => alignLiveInterimWords(liveTranscript, targetSentence),

@@ -33,8 +33,6 @@ import { ProgressDashboardModal } from './components/ProgressDashboardModal';
 import { RhetoricSection } from './components/RhetoricSection';
 import type { User } from 'firebase/auth';
 import { audioMicGuard } from './utils/audioMicGuard';
-import { FennecProvider } from './hooks/useFennec';
-import { FennecDock } from './components/fennec/FennecDock';
 import { GoogleDriveWorkspace } from './components/GoogleDriveWorkspace';
 import {
   googleSignIn,
@@ -776,7 +774,6 @@ export default function App() {
   const isCardFocusMode = Boolean(selectedLevelId && selectedLesson && currentLevel && !isRhetoricOpen);
 
   return (
-    <FennecProvider profileEducationLevel={activeProfile?.educationLevel}>
       <div
         className={`min-h-screen ${currentTheme.bgGradient} text-[#e0e0e0] flex flex-col justify-between selection:bg-[#c5a059]/30 selection:text-[#c5a059] relative overflow-x-hidden font-sans`}
         dir={languageMode === 'ar' ? 'rtl' : 'ltr'}
@@ -1085,8 +1082,6 @@ export default function App() {
           onImportProfile={handleImportProfile}
           onImportMultipleProfiles={handleImportMultipleProfiles}
         />
-        <FennecDock />
       </div>
-    </FennecProvider>
   );
 }

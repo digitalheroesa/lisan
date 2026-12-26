@@ -14,7 +14,6 @@ import { getTheme } from '../utils/themeStyles';
 import { sounds } from '../utils/audioEffects';
 import { fireCardMasteredBurst } from '../utils/confettiEffects';
 import { LessonCelebrationModal } from './LessonCelebrationModal';
-import { useFennec } from '../hooks/useFennec';
 import {
   ChevronRight,
   ChevronLeft,
@@ -62,17 +61,6 @@ export const FlashcardPlayer: React.FC<FlashcardPlayerProps> = ({
   const [selectedVoice, setSelectedVoice] = useState<SpeechSynthesisVoice | null>(null);
   const [showCelebration, setShowCelebration] = useState(false);
 
-  const {
-    registerPracticeHost,
-    notifyListeningStart,
-    notifyListeningStop,
-    notifyEvaluation,
-    resetTargetState,
-  } = useFennec();
-
-  useEffect(() => registerPracticeHost(), [registerPracticeHost]);
-  useEffect(() => () => resetTargetState(), [resetTargetState]);
-
   const theme = getTheme(activeProfile?.educationLevel || (level.id as any));
 
   const validItems = useMemo(() => (lesson.items || []).filter(Boolean), [lesson.items]);
@@ -119,16 +107,6 @@ export const FlashcardPlayer: React.FC<FlashcardPlayerProps> = ({
       fireCardMasteredBurst();
       onCardMastered(currentCard.id);
     }
-
-    notifyEvaluation({
-      targetKey: `card_${currentCard.id}`,
-      targetText: currentCard.en,
-      result: res,
-      callbacks: {
-        onListenNormal: () => speak(false),
-        onListenSlow: () => speak(true),
-      },
-    });
   };
 
   const {
@@ -155,14 +133,6 @@ export const FlashcardPlayer: React.FC<FlashcardPlayerProps> = ({
       });
     },
   });
-
-  useEffect(() => {
-    if (isRecording) {
-      notifyListeningStart();
-    } else {
-      notifyListeningStop();
-    }
-  }, [isRecording, notifyListeningStart, notifyListeningStop]);
 
   const livePreview = useMemo(
     () => alignLiveInterimWords(liveTranscript, currentCard?.en || ''),
@@ -205,7 +175,6 @@ export const FlashcardPlayer: React.FC<FlashcardPlayerProps> = ({
     setExternalSelection(null);
     setIsMiniRhetoricOpen(false);
     clearLiveTranscript();
-    resetTargetState();
     const timer = setTimeout(() => {
       speak(false);
     }, 300);
@@ -213,7 +182,7 @@ export const FlashcardPlayer: React.FC<FlashcardPlayerProps> = ({
       clearTimeout(timer);
       audioMicGuard.stopAllSystemAudio();
     };
-  }, [currentIndex, clearLiveTranscript, resetTargetState]);
+  }, [currentIndex, clearLiveTranscript]);
 
   const speak = (slow = false, customText?: string) => {
     if (!currentCard) return;

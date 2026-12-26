@@ -23,7 +23,6 @@ import {
 import { PronunciationDiffView } from './PronunciationDiffView';
 import { sounds } from '../utils/audioEffects';
 import { fireCardMasteredBurst } from '../utils/confettiEffects';
-import { useFennec } from '../hooks/useFennec';
 
 export interface PracticeModeOption {
   label: string;
@@ -88,25 +87,13 @@ export const InteractiveRhetoricCard: React.FC<InteractiveRhetoricCardProps> = (
   const [engineNotice, setEngineNotice] = useState<string | null>(null);
   const [awaitingTurnPrompt, setAwaitingTurnPrompt] = useState<boolean>(false);
 
-  const {
-    notifyListeningStart,
-    notifyListeningStop,
-    notifyEvaluation,
-    resetTargetState,
-  } = useFennec();
-
-  const rhetoricTargetKey = `rhet_${id}_${activeModeIdx}`;
-
   useEffect(() => {
     setLocalMastered(isMastered);
   }, [isMastered]);
 
   useEffect(() => {
     setFeedback(null);
-    return () => {
-      resetTargetState(rhetoricTargetKey);
-    };
-  }, [activeModeIdx, targetText, rhetoricTargetKey, resetTargetState]);
+  }, [activeModeIdx, targetText]);
 
   const handleVoiceSelect = (nextId: AccentVoiceId) => {
     if (onVoiceChange) {
@@ -159,16 +146,6 @@ export const InteractiveRhetoricCard: React.FC<InteractiveRhetoricCardProps> = (
       } else {
         sounds.playClick();
       }
-
-      notifyEvaluation({
-        targetKey: rhetoricTargetKey,
-        targetText,
-        result,
-        callbacks: {
-          onListenNormal: () => speakAI(1.0, false),
-          onListenSlow: () => speakAI(0.5, false),
-        },
-      });
     },
     onError: (msg) => {
       setAwaitingTurnPrompt(false);
@@ -181,14 +158,6 @@ export const InteractiveRhetoricCard: React.FC<InteractiveRhetoricCardProps> = (
       });
     },
   });
-
-  useEffect(() => {
-    if (isRecording) {
-      notifyListeningStart();
-    } else {
-      notifyListeningStop();
-    }
-  }, [isRecording, notifyListeningStart, notifyListeningStop]);
 
   const speakAI = (speedRate: number, promptAfterFinish = false) => {
     setAwaitingTurnPrompt(false);

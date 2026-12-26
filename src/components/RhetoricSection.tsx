@@ -17,7 +17,6 @@ import {
   speakWithAccentAI,
 } from '../utils/aiSpeechClient';
 import { InteractiveRhetoricCard } from './InteractiveRhetoricCard';
-import { useFennec } from '../hooks/useFennec';
 import {
   Mic,
   Volume2,
@@ -97,14 +96,6 @@ export const RhetoricSection: React.FC<RhetoricSectionProps> = ({
   onBack,
   onAwardPoints,
 }) => {
-  const { registerPracticeHost, resetTargetState } = useFennec();
-  useEffect(() => {
-    const unreg = registerPracticeHost();
-    return () => {
-      unreg();
-      resetTargetState();
-    };
-  }, [registerPracticeHost, resetTargetState]);
 
   const [activeTab, setActiveTab] = useState<RhetoricTab>('compose');
   const [selectedVoiceId, setSelectedVoiceId] = useState<AccentVoiceId>('uk_female');
