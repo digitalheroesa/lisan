@@ -21,6 +21,8 @@ import {
   speakWithAccentAI,
 } from '../utils/aiSpeechClient';
 import { PronunciationDiffView } from './PronunciationDiffView';
+import { PronunciationGateBanner } from './PronunciationGateBanner';
+import { usePronunciationGate } from '../hooks/usePronunciationGate';
 import { sounds } from '../utils/audioEffects';
 import { fireCardMasteredBurst } from '../utils/confettiEffects';
 
@@ -74,6 +76,7 @@ export const InteractiveRhetoricCard: React.FC<InteractiveRhetoricCardProps> = (
     ACCENT_VOICE_OPTIONS.find((v) => v.id === activeVoiceId) || ACCENT_VOICE_OPTIONS[0];
 
   const [activeModeIdx, setActiveModeIdx] = useState(0);
+  const gate = usePronunciationGate(`rhet_${id}_${activeModeIdx}`);
   const targetText =
     practiceModes && practiceModes.length > 0
       ? practiceModes[activeModeIdx]?.text || en
@@ -126,6 +129,7 @@ export const InteractiveRhetoricCard: React.FC<InteractiveRhetoricCardProps> = (
           : 'secondary';
       const result = evaluatePronunciation(transcript, targetText, safeLevel);
       setFeedback(result);
+      gate.recordAttempt(result.score);
 
       if (result.score > bestScore) {
         setBestScore(result.score);
@@ -455,6 +459,9 @@ export const InteractiveRhetoricCard: React.FC<InteractiveRhetoricCardProps> = (
           <PronunciationDiffView result={feedback} expectedText={targetText} compact />
         </div>
       )}
+
+      {/* Centralized Pronunciation Gate Status & 7-Attempt Counter */}
+      <PronunciationGateBanner gate={gate} compact className="mt-3" />
     </div>
   );
 };

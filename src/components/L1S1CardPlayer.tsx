@@ -10,6 +10,8 @@ import {
 import { audioMicGuard, useAudioMicState } from '../utils/audioMicGuard';
 import { useSafeSpeechPractice } from '../utils/useSafeSpeechPractice';
 import { PronunciationDiffView } from './PronunciationDiffView';
+import { PronunciationGateBanner } from './PronunciationGateBanner';
+import { usePronunciationGate } from '../hooks/usePronunciationGate';
 import { sounds } from '../utils/audioEffects';
 import { fireCardMasteredBurst } from '../utils/confettiEffects';
 import {
@@ -64,6 +66,7 @@ export const L1S1CardPlayer: React.FC<L1S1CardPlayerProps> = ({
   const [progress, setProgress] = useState<CardPracticeProgress>(() =>
     getCardProgress(profileId, currentCard.id)
   );
+  const gate = usePronunciationGate(`${profileId || 'guest'}_l1s1_${currentCard.id}_s1`);
 
   // Recording state for pronounce step
   const [activeRecordingKey, setActiveRecordingKey] = useState<'s1' | 's2' | 'p' | null>(null);
@@ -136,6 +139,9 @@ export const L1S1CardPlayer: React.FC<L1S1CardPlayerProps> = ({
 
   const handleRecordingResult = (key: 's1' | 's2' | 'p', res: PronunciationResult) => {
     setPronResults((prev) => ({ ...prev, [key]: res }));
+    if (key === 's1') {
+      gate.recordAttempt(res.score);
+    }
     if (res.isPassed) {
       sounds.playSuccess();
     } else {
@@ -815,8 +821,13 @@ export const L1S1CardPlayer: React.FC<L1S1CardPlayerProps> = ({
         )}
       </div>
 
+      {/* Pronunciation Gate Status & 7-Attempt Safety Net Banner */}
+      <div className="pt-3 border-t border-[#1f1f1f]">
+        <PronunciationGateBanner gate={gate} />
+      </div>
+
       {/* Bottom Session Navigation (Previous / Next) */}
-      <div className="flex items-center justify-between pt-4 border-t border-[#1f1f1f]">
+      <div className="flex items-center justify-between pt-3">
         <button
           onClick={() => setCurrentIdx((i) => Math.max(0, i - 1))}
           disabled={currentIdx === 0}
@@ -832,16 +843,34 @@ export const L1S1CardPlayer: React.FC<L1S1CardPlayerProps> = ({
 
         {currentIdx < cards.length - 1 ? (
           <button
-            onClick={() => setCurrentIdx((i) => i + 1)}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#c5a059] hover:bg-[#d4af37] text-xs font-serif font-bold text-black shadow-md cursor-pointer"
+            onClick={() => {
+              if (!gate.canProceed) return;
+              setCurrentIdx((i) => i + 1);
+            }}
+            disabled={!gate.canProceed}
+            aria-disabled={!gate.canProceed}
+            className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-serif font-bold transition-all ${
+              gate.canProceed
+                ? 'bg-[#c5a059] hover:bg-[#d4af37] text-black shadow-md cursor-pointer'
+                : 'opacity-45 cursor-not-allowed bg-[#1a1a1a] text-[#666] border border-[#2a2a2a]'
+            }`}
           >
             <span>البطاقة التالية</span>
             <ChevronLeft className="w-4 h-4" />
           </button>
         ) : (
           <button
-            onClick={onBack}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-xs font-serif font-bold text-black shadow-md cursor-pointer"
+            onClick={() => {
+              if (!gate.canProceed) return;
+              onBack();
+            }}
+            disabled={!gate.canProceed}
+            aria-disabled={!gate.canProceed}
+            className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-serif font-bold transition-all ${
+              gate.canProceed
+                ? 'bg-emerald-500 hover:bg-emerald-400 text-black shadow-md cursor-pointer'
+                : 'opacity-45 cursor-not-allowed bg-[#1a1a1a] text-[#666] border border-[#2a2a2a]'
+            }`}
           >
             <CheckCircle className="w-4 h-4" />
             <span>إنهاء الحصة</span>

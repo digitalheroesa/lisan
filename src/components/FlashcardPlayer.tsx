@@ -9,6 +9,8 @@ import {
 import { audioMicGuard } from '../utils/audioMicGuard';
 import { useSafeSpeechPractice } from '../utils/useSafeSpeechPractice';
 import { PronunciationDiffView } from './PronunciationDiffView';
+import { PronunciationGateBanner } from './PronunciationGateBanner';
+import { usePronunciationGate } from '../hooks/usePronunciationGate';
 import { CompactRhetoricRepeater } from './CompactRhetoricRepeater';
 import { getTheme } from '../utils/themeStyles';
 import { sounds } from '../utils/audioEffects';
@@ -70,6 +72,10 @@ export const FlashcardPlayer: React.FC<FlashcardPlayerProps> = ({
       : undefined;
   const isFavorite = currentCard ? favorites.includes(currentCard.id) : false;
   const isMastered = currentCard ? masteredCardIds.includes(currentCard.id) : false;
+  const gateItemKey = currentCard
+    ? `${activeProfile?.id || 'guest'}_${lesson.id}_${currentCard.id}`
+    : '';
+  const gate = usePronunciationGate(gateItemKey);
 
   // Load voices for SpeechSynthesis
   useEffect(() => {
@@ -101,11 +107,14 @@ export const FlashcardPlayer: React.FC<FlashcardPlayerProps> = ({
     const ageCategory = activeProfile?.educationLevel || 'primary';
     const res = evaluatePronunciation(transcript, currentCard.en, ageCategory);
     setFeedback(res);
+    const gateRes = gate.recordAttempt(res.score);
 
-    if (res.isPassed) {
+    if (gateRes.passed || res.isPassed) {
       sounds.playSuccess();
-      fireCardMasteredBurst();
-      onCardMastered(currentCard.id);
+      if (gateRes.passed) {
+        fireCardMasteredBurst();
+        onCardMastered(currentCard.id);
+      }
     }
   };
 
@@ -166,7 +175,7 @@ export const FlashcardPlayer: React.FC<FlashcardPlayerProps> = ({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [currentIndex, isRecording, isMicLocked, showCelebration]);
+  }, [currentIndex, isRecording, isMicLocked, showCelebration, gate.canProceed, gate.isPassed, validItems.length]);
 
   // Auto speak on card change
   useEffect(() => {
@@ -252,7 +261,9 @@ export const FlashcardPlayer: React.FC<FlashcardPlayerProps> = ({
   };
 
   const handleNext = () => {
-    if (currentCard) {
+    if (!gate.canProceed) return;
+
+    if (currentCard && gate.isPassed) {
       onCardMastered(currentCard.id);
     }
 
@@ -762,8 +773,13 @@ export const FlashcardPlayer: React.FC<FlashcardPlayerProps> = ({
           )}
         </div>
 
+        {/* Pronunciation Gate Status & 7-Attempt Safety Net Banner */}
+        <div className="pt-3 border-t border-[#1f1f1f]">
+          <PronunciationGateBanner gate={gate} />
+        </div>
+
         {/* Bottom Card Controls */}
-        <div className="flex items-center justify-between pt-4 border-t border-[#1f1f1f]">
+        <div className="flex items-center justify-between pt-3">
           <button
             onClick={handlePrev}
             disabled={currentIndex === 0}
@@ -779,7 +795,13 @@ export const FlashcardPlayer: React.FC<FlashcardPlayerProps> = ({
 
           <button
             onClick={handleNext}
-            className={`flex items-center gap-1 px-4 py-2 rounded-xl text-xs font-serif font-bold ${theme.buttonPrimary} transition-all cursor-pointer`}
+            disabled={!gate.canProceed}
+            aria-disabled={!gate.canProceed}
+            className={`flex items-center gap-1 px-4 py-2 rounded-xl text-xs font-serif font-bold transition-all ${
+              gate.canProceed
+                ? `${theme.buttonPrimary} cursor-pointer`
+                : 'opacity-45 cursor-not-allowed bg-[#1a1a1a] text-[#666] border border-[#2a2a2a]'
+            }`}
           >
             <span>{currentIndex === lesson.items.length - 1 ? 'إنهاء الدرس 🏆' : 'التالي'}</span>
             <ChevronLeft className="w-4 h-4" />

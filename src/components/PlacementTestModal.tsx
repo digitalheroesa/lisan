@@ -4,6 +4,8 @@ import { evaluatePronunciation, PronunciationResult } from '../utils/pronunciati
 import { audioMicGuard } from '../utils/audioMicGuard';
 import { useSafeSpeechPractice } from '../utils/useSafeSpeechPractice';
 import { PronunciationDiffView } from './PronunciationDiffView';
+import { PronunciationGateBanner } from './PronunciationGateBanner';
+import { usePronunciationGate } from '../hooks/usePronunciationGate';
 import { sounds } from '../utils/audioEffects';
 import {
   Volume2,
@@ -121,6 +123,8 @@ export const PlacementTestModal: React.FC<PlacementTestModalProps> = ({
   const [isCompleted, setIsCompleted] = useState(false);
 
   const currentQ = testQuestions[currentIndex];
+  const isSpeakingQuestion = !currentQ.options && Boolean(currentQ.targetPhrase);
+  const speakingGate = usePronunciationGate(isSpeakingQuestion ? `placement_${currentQ.id}` : '');
 
   const {
     isRecording: isListeningSpeech,
@@ -137,7 +141,8 @@ export const PlacementTestModal: React.FC<PlacementTestModalProps> = ({
       setSpeechResult(evalRes);
       setSpeechError(null);
       setAnswers((prev) => ({ ...prev, [currentQ.id]: evalRes.score >= 50 }));
-      if (evalRes.isPassed) {
+      const gateRes = speakingGate.recordAttempt(evalRes.score);
+      if (gateRes.passed || evalRes.isPassed) {
         sounds.playSuccess();
       } else {
         sounds.playClick();
@@ -179,6 +184,8 @@ export const PlacementTestModal: React.FC<PlacementTestModalProps> = ({
   };
 
   const handleNextQuestion = () => {
+    if (isSpeakingQuestion && !speakingGate.canProceed) return;
+
     // Record answer for standard question
     if (currentQ.options && selectedOption !== null) {
       const isCorrect = selectedOption === currentQ.correctIndex;
@@ -344,6 +351,8 @@ export const PlacementTestModal: React.FC<PlacementTestModalProps> = ({
                     {speechError}
                   </div>
                 )}
+
+                <PronunciationGateBanner gate={speakingGate} compact />
               </div>
             )}
 
@@ -388,11 +397,12 @@ export const PlacementTestModal: React.FC<PlacementTestModalProps> = ({
               <button
                 type="button"
                 onClick={handleNextQuestion}
-                disabled={currentQ.options ? selectedOption === null : false}
-                className={`flex items-center gap-1.5 px-6 py-2.5 rounded-lg font-serif font-bold text-xs transition-all shadow cursor-pointer ${
-                  (currentQ.options && selectedOption === null)
-                    ? 'bg-[#1a1a1a] text-[#555] cursor-not-allowed'
-                    : 'bg-[#c5a059] hover:bg-[#d4af37] text-black transform hover:scale-105'
+                disabled={currentQ.options ? selectedOption === null : !speakingGate.canProceed}
+                aria-disabled={currentQ.options ? selectedOption === null : !speakingGate.canProceed}
+                className={`flex items-center gap-1.5 px-6 py-2.5 rounded-lg font-serif font-bold text-xs transition-all shadow ${
+                  (currentQ.options ? selectedOption === null : !speakingGate.canProceed)
+                    ? 'bg-[#1a1a1a] text-[#555] border border-[#2a2a2a] opacity-55 cursor-not-allowed'
+                    : 'bg-[#c5a059] hover:bg-[#d4af37] text-black transform hover:scale-105 cursor-pointer'
                 }`}
               >
                 <span>{currentIndex === testQuestions.length - 1 ? 'عرض النتيجة النهائية 🎯' : 'السؤال التالي'}</span>
