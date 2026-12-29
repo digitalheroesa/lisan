@@ -1,7 +1,21 @@
-import React, { useState, useEffect } from 'react';
-import { Volume2, Turtle, ChevronDown, ChevronUp, Repeat } from 'lucide-react';
+import React, { useState, useEffect, useMemo } from 'react';
+import {
+  Turtle,
+  Mic,
+  MicOff,
+  ChevronDown,
+  ChevronUp,
+  Repeat,
+} from 'lucide-react';
 import { audioMicGuard } from '../utils/audioMicGuard';
 import { composeRhetoricWithAI } from '../utils/aiSpeechClient';
+import { useSafeSpeechPractice } from '../utils/useSafeSpeechPractice';
+import {
+  evaluatePronunciation,
+  alignLiveInterimWords,
+  PronunciationResult,
+} from '../utils/pronunciation';
+import { PronunciationDiffView } from './PronunciationDiffView';
 import { sounds } from '../utils/audioEffects';
 
 interface CompactRhetoricRepeaterProps {
@@ -12,6 +26,7 @@ interface CompactRhetoricRepeaterProps {
   onToggleOpen: () => void;
   onStopParentMic?: () => void;
   selectedVoice?: SpeechSynthesisVoice | null;
+  educationLevel?: 'primary' | 'middle' | 'secondary' | 'university';
 }
 
 interface MeaningCacheEntry {
@@ -29,10 +44,68 @@ export const CompactRhetoricRepeater: React.FC<CompactRhetoricRepeaterProps> = (
   onToggleOpen,
   onStopParentMic,
   selectedVoice = null,
+  educationLevel = 'primary',
 }) => {
   const activeTarget = externalSelection?.text?.trim() || sentence;
   const [meaning, setMeaning] = useState<MeaningCacheEntry | null>(null);
   const [isLoadingMeaning, setIsLoadingMeaning] = useState(false);
+  const [wordFeedback, setWordFeedback] = useState<PronunciationResult | null>(null);
+
+  const speechLang: 'en-US' | 'en-GB' = selectedVoice?.lang?.startsWith('en-GB')
+    ? 'en-GB'
+    : 'en-US';
+
+  const {
+    isRecording,
+    isTranscribing,
+    liveTranscript,
+    isSystemSpeaking,
+    isEchoCooldown,
+    isMicLocked,
+    micSupported,
+    startRecording,
+    stopRecording,
+    clearLiveTranscript,
+  } = useSafeSpeechPractice({
+    lang: speechLang,
+    onTranscript: (transcript) => {
+      const target = activeTarget.trim();
+      if (!target) return;
+      const safeLevel: 'primary' | 'middle' | 'secondary' | 'university' =
+        educationLevel === 'middle' ||
+        educationLevel === 'secondary' ||
+        educationLevel === 'university'
+          ? educationLevel
+          : 'primary';
+      const result = evaluatePronunciation(transcript, target, safeLevel);
+      setWordFeedback(result);
+      if (result.isPassed) {
+        sounds.playSuccess();
+      } else {
+        sounds.playClick();
+      }
+    },
+    onError: (msg) => {
+      setWordFeedback({
+        score: 0,
+        recognizedText: '',
+        isPassed: false,
+        status: 'retry',
+        feedback: msg,
+      });
+    },
+  });
+
+  const livePreview = useMemo(
+    () => alignLiveInterimWords(liveTranscript, activeTarget),
+    [liveTranscript, activeTarget]
+  );
+
+  // Reset isolated-word feedback & transcript whenever target word changes
+  useEffect(() => {
+    setWordFeedback(null);
+    clearLiveTranscript();
+  }, [activeTarget, clearLiveTranscript]);
 
   useEffect(() => {
     const trimmed = activeTarget.trim();
@@ -98,6 +171,7 @@ export const CompactRhetoricRepeater: React.FC<CompactRhetoricRepeaterProps> = (
   const playSelected = (rate: number) => {
     if (!activeTarget.trim()) return;
     onStopParentMic?.();
+    if (isRecording) stopRecording();
     sounds.playClick();
     const speakable = /^[A-Za-z]$/.test(activeTarget)
       ? activeTarget.toUpperCase()
@@ -108,6 +182,18 @@ export const CompactRhetoricRepeater: React.FC<CompactRhetoricRepeaterProps> = (
       pitch: 1.0,
       voice: selectedVoice,
     });
+  };
+
+  const toggleWordRecording = () => {
+    if (!micSupported || isMicLocked || isTranscribing) return;
+    if (isRecording) {
+      stopRecording();
+    } else {
+      onStopParentMic?.();
+      setWordFeedback(null);
+      clearLiveTranscript();
+      startRecording();
+    }
   };
 
   return (
@@ -137,51 +223,132 @@ export const CompactRhetoricRepeater: React.FC<CompactRhetoricRepeaterProps> = (
         </div>
       </button>
 
-      {/* Auto-Speak Selection Explanation + Two Listen Options (0.5x Very Slow | Normal) */}
+      {/* Isolated Word / Selection Panel with Inline Listen (Very Slow + Normal) & Speak-Now Self-Correction */}
       {isOpen && (
-        <div className="mt-3 p-4 rounded-xl bg-[#0b0b0b] border border-[#242424] flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="flex-1 w-full text-center sm:text-left space-y-1">
-            <div
-              className="text-xl md:text-2xl font-serif font-bold text-white select-text break-words"
-              dir="ltr"
-            >
-              {activeTarget}
+        <div className="mt-3 p-4 rounded-xl bg-[#0b0b0b] border border-[#242424] space-y-3">
+          {/* Top Row: Isolated Word directly adjacent to Very Slow, Normal Listen & Word-Only Speak Now */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0 flex-1 text-center sm:text-left" dir="ltr">
+              {isRecording ? (
+                <div className="inline-flex flex-wrap items-center justify-center sm:justify-start gap-1.5 text-xl md:text-2xl font-serif font-bold">
+                  {livePreview.tokens.map((tok, tIdx) => (
+                    <span
+                      key={tIdx}
+                      className={`px-1.5 py-0.5 rounded-md transition-colors duration-150 ${
+                        tok.status === 'correct'
+                          ? 'bg-emerald-950/60 text-emerald-300 border border-emerald-500/50'
+                          : tok.status === 'wrong'
+                          ? 'bg-rose-950/70 text-rose-300 border border-rose-500/60 underline decoration-rose-400'
+                          : 'text-white'
+                      }`}
+                    >
+                      {tok.expectedWord}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-xl md:text-2xl font-serif font-bold text-white select-text break-words">
+                  {activeTarget}
+                </div>
+              )}
             </div>
-            {isLoadingMeaning ? (
-              <div className="text-xs font-serif text-[#888] text-center sm:text-right">
-                جاري توضيح المعنى...
+
+            <div className="flex flex-wrap items-center justify-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => playSelected(0.5)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] rounded-xl bg-[#151515] hover:bg-[#1f1f1f] text-[#e0e0e0] hover:text-[#c5a059] border border-[#2c2c2c] hover:border-[#c5a059] text-xs font-serif font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                title="استماع بطيء جداً للكلمة"
+              >
+                <Turtle className="w-4 h-4 text-[#c5a059] shrink-0" />
+                <span>0.5x بطيء جداً</span>
+              </button>
+
+              {micSupported && (
+                <button
+                  type="button"
+                  onClick={toggleWordRecording}
+                  disabled={isMicLocked || isTranscribing}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] rounded-xl text-xs font-serif font-bold transition-all whitespace-nowrap shrink-0 ${
+                    isMicLocked || isTranscribing
+                      ? 'bg-[#181818] text-[#666] border border-[#2a2a2a] cursor-not-allowed'
+                      : isRecording
+                      ? 'bg-rose-950/85 text-rose-200 border border-rose-500 ring-2 ring-rose-500/25 animate-pulse cursor-pointer'
+                      : 'bg-[#181818] hover:bg-[#202020] text-[#c5a059] border border-[#c5a059]/70 hover:border-[#c5a059] cursor-pointer'
+                  }`}
+                  title="انطق هذه الكلمة فقط لتصحيح نطقك ذاتياً"
+                  aria-label={isRecording ? 'إيقاف تسجيل الكلمة' : 'انطق الكلمة الآن'}
+                >
+                  {isMicLocked ? (
+                    <MicOff className="w-4 h-4 text-[#666] shrink-0" />
+                  ) : (
+                    <Mic
+                      className={`w-4 h-4 shrink-0 ${
+                        isRecording ? 'text-rose-300' : 'text-[#c5a059]'
+                      }`}
+                    />
+                  )}
+                  <span>
+                    {isSystemSpeaking
+                      ? 'استمع أولاً'
+                      : isEchoCooldown
+                      ? 'تجهيز...'
+                      : isTranscribing
+                      ? 'تحليل...'
+                      : isRecording
+                      ? 'إيقاف'
+                      : 'انطق الآن'}
+                  </span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Meaning & Phonetic Hint */}
+          {isLoadingMeaning ? (
+            <div className="text-xs font-serif text-[#888] text-center sm:text-right">
+              جاري توضيح المعنى...
+            </div>
+          ) : meaning?.ar ? (
+            <div className="text-sm font-serif font-semibold text-[#c5a059] text-center sm:text-right">
+              {meaning.ar}
+              {meaning.nhqra && (
+                <span className="text-xs text-[#999] font-normal mr-2">
+                  ({meaning.nhqra})
+                </span>
+              )}
+            </div>
+          ) : null}
+
+          {/* Live Transcript While Practicing Isolated Word */}
+          {isRecording && (
+            <div className="p-2.5 rounded-lg bg-[#090909] border border-[#262626] text-right space-y-1">
+              <div className="text-[11px] font-serif text-[#aaa]">
+                نطقك المباشر للكلمة (أخضر = صحيح، أحمر = يحتاج تصحيح):
               </div>
-            ) : meaning?.ar ? (
-              <div className="text-sm font-serif font-semibold text-[#c5a059] text-center sm:text-right">
-                {meaning.ar}
-                {meaning.nhqra && (
-                  <span className="text-xs text-[#999] font-normal mr-2">
-                    ({meaning.nhqra})
+              <div
+                className="text-sm font-sans text-left min-h-[1.25rem] flex flex-wrap gap-1.5"
+                dir="ltr"
+              >
+                {liveTranscript.trim() ? (
+                  <span className="text-[#ddd] font-semibold">{liveTranscript}</span>
+                ) : (
+                  <span className="text-xs text-[#666] font-serif" dir="rtl">
+                    تحدث الآن بنطق الكلمة...
                   </span>
                 )}
               </div>
-            ) : null}
-          </div>
+            </div>
+          )}
 
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => playSelected(0.5)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 min-h-[40px] rounded-xl bg-[#151515] hover:bg-[#1f1f1f] text-[#e0e0e0] hover:text-[#c5a059] border border-[#2c2c2c] hover:border-[#c5a059] text-xs font-serif font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <Turtle className="w-4 h-4 text-[#c5a059] shrink-0" />
-              <span>0.5x بطيء جداً</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => playSelected(0.95)}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 min-h-[40px] rounded-xl bg-[#c5a059] hover:bg-[#d4af37] text-black text-xs font-serif font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <Volume2 className="w-4 h-4 shrink-0" />
-              <span>عادي</span>
-            </button>
-          </div>
+          {/* Self-Correction Pronunciation Diff for Isolated Word Only */}
+          {!isRecording && wordFeedback && (
+            <PronunciationDiffView
+              result={wordFeedback}
+              expectedText={activeTarget}
+              compact
+            />
+          )}
         </div>
       )}
     </div>

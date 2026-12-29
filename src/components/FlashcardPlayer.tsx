@@ -750,6 +750,18 @@ export const FlashcardPlayer: React.FC<FlashcardPlayerProps> = ({
                 if (isRecording) stopRecording();
               }}
               selectedVoice={selectedVoice}
+              educationLevel={
+                activeProfile?.educationLevel === 'middle' ||
+                activeProfile?.educationLevel === 'secondary' ||
+                activeProfile?.educationLevel === 'university' ||
+                activeProfile?.educationLevel === 'primary'
+                  ? activeProfile.educationLevel
+                  : level.id === 'middle' ||
+                    level.id === 'secondary' ||
+                    level.id === 'university'
+                  ? level.id
+                  : 'primary'
+              }
             />
           )}
 
