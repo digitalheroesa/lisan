@@ -22,6 +22,7 @@ import {
 } from '../utils/aiSpeechClient';
 import { PronunciationDiffView } from './PronunciationDiffView';
 import { PronunciationGateBanner } from './PronunciationGateBanner';
+import { MicPermissionBanner } from './MicPermissionBanner';
 import { usePronunciationGate } from '../hooks/usePronunciationGate';
 import { sounds } from '../utils/audioEffects';
 import { fireCardMasteredBurst } from '../utils/confettiEffects';
@@ -117,9 +118,12 @@ export const InteractiveRhetoricCard: React.FC<InteractiveRhetoricCardProps> = (
     isSystemSpeaking,
     isEchoCooldown,
     isMicLocked,
+    permissionState,
+    micError,
     micSupported: browserSupportsSTT,
     startRecording,
     stopRecording,
+    requestMicPermission,
     clearLiveTranscript,
   } = useSafeSpeechPractice({
     lang: activeVoiceOption.lang,
@@ -429,6 +433,13 @@ export const InteractiveRhetoricCard: React.FC<InteractiveRhetoricCardProps> = (
       {engineNotice && (
         <div className="mt-2 text-[11px] text-[#888] font-serif">{engineNotice}</div>
       )}
+
+      <MicPermissionBanner
+        permissionState={permissionState}
+        micError={micError}
+        onRetryPermission={requestMicPermission}
+        className="mt-3"
+      />
 
       {/* Live Real-Time Continuous Speech-to-Text Transcript & 60s Timer */}
       {isRecording && (

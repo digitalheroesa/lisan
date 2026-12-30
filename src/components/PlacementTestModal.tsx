@@ -5,6 +5,7 @@ import { audioMicGuard } from '../utils/audioMicGuard';
 import { useSafeSpeechPractice } from '../utils/useSafeSpeechPractice';
 import { PronunciationDiffView } from './PronunciationDiffView';
 import { PronunciationGateBanner } from './PronunciationGateBanner';
+import { MicPermissionBanner } from './MicPermissionBanner';
 import { usePronunciationGate } from '../hooks/usePronunciationGate';
 import { sounds } from '../utils/audioEffects';
 import {
@@ -132,8 +133,11 @@ export const PlacementTestModal: React.FC<PlacementTestModalProps> = ({
     isSystemSpeaking,
     isEchoCooldown,
     isMicLocked,
+    permissionState,
+    micError,
     startRecording,
     stopRecording,
+    requestMicPermission,
   } = useSafeSpeechPractice({
     lang: 'en-US',
     onTranscript: (transcript) => {
@@ -346,7 +350,13 @@ export const PlacementTestModal: React.FC<PlacementTestModalProps> = ({
                   />
                 )}
 
-                {speechError && (
+                <MicPermissionBanner
+                  permissionState={permissionState}
+                  micError={micError}
+                  onRetryPermission={requestMicPermission}
+                />
+
+                {speechError && !micError && (
                   <div className="text-xs text-amber-400 bg-amber-950/20 border border-amber-900/40 p-2.5 rounded-lg">
                     {speechError}
                   </div>

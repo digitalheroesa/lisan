@@ -11,6 +11,7 @@ import { audioMicGuard, useAudioMicState } from '../utils/audioMicGuard';
 import { useSafeSpeechPractice } from '../utils/useSafeSpeechPractice';
 import { PronunciationDiffView } from './PronunciationDiffView';
 import { PronunciationGateBanner } from './PronunciationGateBanner';
+import { MicPermissionBanner } from './MicPermissionBanner';
 import { usePronunciationGate } from '../hooks/usePronunciationGate';
 import { sounds } from '../utils/audioEffects';
 import { fireCardMasteredBurst } from '../utils/confettiEffects';
@@ -166,9 +167,12 @@ export const L1S1CardPlayer: React.FC<L1S1CardPlayerProps> = ({
     isRecording: isSafeRecording,
     isTranscribing,
     liveTranscript,
+    permissionState,
+    micError,
     micSupported: browserSupportsSTT,
     startRecording: startSafeRec,
     stopRecording: stopSafeRec,
+    requestMicPermission,
     clearLiveTranscript,
   } = useSafeSpeechPractice({
     lang: 'en-US',
@@ -795,6 +799,12 @@ export const L1S1CardPlayer: React.FC<L1S1CardPlayerProps> = ({
                 </div>
               </div>
             )}
+
+            <MicPermissionBanner
+              permissionState={permissionState}
+              micError={micError}
+              onRetryPermission={requestMicPermission}
+            />
 
             {!isSafeRecording && pronResults.s1 && (
               <PronunciationDiffView
