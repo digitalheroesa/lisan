@@ -16,7 +16,6 @@ import {
   PronunciationResult,
 } from '../utils/pronunciation';
 import { PronunciationDiffView } from './PronunciationDiffView';
-import { MicPermissionBanner } from './MicPermissionBanner';
 import { sounds } from '../utils/audioEffects';
 
 interface CompactRhetoricRepeaterProps {
@@ -63,12 +62,9 @@ export const CompactRhetoricRepeater: React.FC<CompactRhetoricRepeaterProps> = (
     isSystemSpeaking,
     isEchoCooldown,
     isMicLocked,
-    permissionState,
-    micError,
     micSupported,
     startRecording,
     stopRecording,
-    requestMicPermission,
     clearLiveTranscript,
   } = useSafeSpeechPractice({
     lang: speechLang,
@@ -344,12 +340,6 @@ export const CompactRhetoricRepeater: React.FC<CompactRhetoricRepeaterProps> = (
               </div>
             </div>
           )}
-
-          <MicPermissionBanner
-            permissionState={permissionState}
-            micError={micError}
-            onRetryPermission={requestMicPermission}
-          />
 
           {/* Self-Correction Pronunciation Diff for Isolated Word Only */}
           {!isRecording && wordFeedback && (

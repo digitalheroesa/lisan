@@ -10,7 +10,6 @@ import { audioMicGuard } from '../utils/audioMicGuard';
 import { useSafeSpeechPractice } from '../utils/useSafeSpeechPractice';
 import { PronunciationDiffView } from './PronunciationDiffView';
 import { PronunciationGateBanner } from './PronunciationGateBanner';
-import { MicPermissionBanner } from './MicPermissionBanner';
 import { usePronunciationGate } from '../hooks/usePronunciationGate';
 import { CompactRhetoricRepeater } from './CompactRhetoricRepeater';
 import { getTheme } from '../utils/themeStyles';
@@ -126,12 +125,9 @@ export const FlashcardPlayer: React.FC<FlashcardPlayerProps> = ({
     isSystemSpeaking,
     isEchoCooldown,
     isMicLocked,
-    permissionState,
-    micError,
     micSupported: browserSupportsSTT,
     startRecording,
     stopRecording,
-    requestMicPermission,
     clearLiveTranscript,
   } = useSafeSpeechPractice({
     lang: 'en-US',
@@ -382,12 +378,6 @@ export const FlashcardPlayer: React.FC<FlashcardPlayerProps> = ({
               </span>
             </div>
           )}
-
-          <MicPermissionBanner
-            permissionState={permissionState}
-            micError={micError}
-            onRetryPermission={requestMicPermission}
-          />
 
           {currentCard?.num && (
             <div className="text-4xl md:text-5xl font-black text-[#c5a059] font-mono tabular-nums">

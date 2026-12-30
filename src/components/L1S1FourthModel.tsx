@@ -5,7 +5,6 @@ import { evaluatePronunciation, PronunciationResult } from '../utils/pronunciati
 import { audioMicGuard, useAudioMicState } from '../utils/audioMicGuard';
 import { useSafeSpeechPractice } from '../utils/useSafeSpeechPractice';
 import { PronunciationDiffView } from './PronunciationDiffView';
-import { MicPermissionBanner } from './MicPermissionBanner';
 
 interface L1S1FourthModelProps {
   m4: M4Model;
@@ -86,11 +85,8 @@ export const L1S1FourthModel: React.FC<L1S1FourthModelProps> = ({
   const {
     isRecording,
     isTranscribing,
-    permissionState,
-    micError,
     startRecording,
     stopRecording,
-    requestMicPermission,
   } = useSafeSpeechPractice({
     lang: 'en-US',
     onTranscript: (transcript) => {
@@ -272,12 +268,6 @@ export const L1S1FourthModel: React.FC<L1S1FourthModelProps> = ({
           </span>
         )}
       </div>
-
-      <MicPermissionBanner
-        permissionState={permissionState}
-        micError={micError}
-        onRetryPermission={requestMicPermission}
-      />
 
       {/* 1. SHADOWING (Listen First -> Then Speak) */}
       {m4.type === 'shadowing' && (

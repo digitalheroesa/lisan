@@ -21,7 +21,7 @@ class AudioMicArbitrator {
   private currentObjectUrl: string | null = null;
   private activeOnCancel: (() => void) | null = null;
   private listeners = new Set<Listener>();
-  private micStoppers = new Map<MicStopper, string | undefined>();
+  private micStoppers = new Set<MicStopper>();
   private activeMicSessions = new Set<string>();
 
   getSnapshot(): AudioMicSnapshot {
@@ -40,8 +40,8 @@ class AudioMicArbitrator {
     };
   }
 
-  registerMicStopper(stopper: MicStopper, sessionId?: string): () => void {
-    this.micStoppers.set(stopper, sessionId);
+  registerMicStopper(stopper: MicStopper): () => void {
+    this.micStoppers.add(stopper);
     return () => {
       this.micStoppers.delete(stopper);
     };
@@ -65,12 +65,11 @@ class AudioMicArbitrator {
   }
 
   /**
-   * Immediately abort active microphone recording or SpeechRecognition sessions
-   * before system audio starts (or abort sibling mics when starting a new one).
+   * Immediately abort any active microphone recording or SpeechRecognition session
+   * before system audio starts so the app can never hear its own speaker output.
    */
-  abortAllMicrophones(excludeSessionId?: string) {
-    this.micStoppers.forEach((sessionId, stop) => {
-      if (excludeSessionId && sessionId === excludeSessionId) return;
+  abortAllMicrophones() {
+    this.micStoppers.forEach((stop) => {
       try {
         stop();
       } catch {
@@ -344,110 +343,15 @@ export function useAudioMicState(): AudioMicSnapshot {
   return snap;
 }
 
-export type MicErrorCode = 'denied' | 'missing' | 'busy' | 'unsupported' | 'insecure' | 'unknown';
-
-export function getReadableMicErrorMessage(err: unknown): {
-  code: MicErrorCode;
-  message: string;
-} {
-  if (typeof window !== 'undefined' && window.isSecureContext === false) {
-    return {
-      code: 'insecure',
-      message: 'المتصفح يمنع الميكروفون على اتصال غير آمن. افتح التطبيق عبر رابط HTTPS آمن.',
-    };
-  }
-
-  const inIframe =
-    typeof window !== 'undefined' &&
-    (() => {
-      try {
-        return window.self !== window.top;
-      } catch {
-        return true;
-      }
-    })();
-
-  const domErr = err as { name?: string; message?: string } | null;
-  const name = domErr?.name || '';
-  const rawMsg = (domErr?.message || '').toLowerCase();
-
-  if (
-    name === 'NotAllowedError' ||
-    name === 'PermissionDeniedError' ||
-    name === 'SecurityError' ||
-    rawMsg.includes('permission denied') ||
-    rawMsg.includes('not allowed')
-  ) {
-    return {
-      code: 'denied',
-      message: inIframe
-        ? 'تم حجب إذن الميكروفون في المتصفح أو داخل الإطار المضمّن. اضغط أيقونة القفل بجانب الرابط واختر «السماح للميكروفون»، أو افتح التطبيق في تبويب مستقل.'
-        : 'تم رفض إذن الميكروفون في المتصفح. اضغط أيقونة القفل أو الإعدادات بجانب شريط العنوان ← الصلاحيات ← الميكروفون ← السماح، ثم أعد المحاولة.',
-    };
-  }
-
-  if (
-    name === 'NotFoundError' ||
-    name === 'DevicesNotFoundError' ||
-    rawMsg.includes('requested device not found')
-  ) {
-    return {
-      code: 'missing',
-      message: 'لم يتم العثور على ميكروفون متصل بهذا الجهاز. تحقق من توصيل السماعة أو الميكروفون.',
-    };
-  }
-
-  if (name === 'NotReadableError' || name === 'TrackStartError') {
-    return {
-      code: 'busy',
-      message: 'الميكروفون مستخدم حالياً من تطبيق أو تبويب آخر. أغلقه ثم حاول مرة أخرى.',
-    };
-  }
-
-  if (name === 'NotSupportedError' || rawMsg.includes('not support')) {
-    return {
-      code: 'unsupported',
-      message: 'المتصفح الحالي لا يدعم الوصول إلى الميكروفون. استخدم Chrome أو Edge أو Safari الحديث.',
-    };
-  }
-
-  return {
-    code: 'unknown',
-    message: 'تعذر الوصول إلى الميكروفون، يرجى التأكد من منح الإذن في إعدادات المتصفح ثم المحاولة مجدداً.',
-  };
-}
-
 export async function getEchoCancelledMicStream(): Promise<MediaStream> {
-  if (typeof window !== 'undefined' && window.isSecureContext === false) {
-    const insecureErr = new Error('Secure context required for microphone');
-    insecureErr.name = 'SecurityError';
-    throw insecureErr;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    throw new Error('المتصفح لا يدعم الوصول إلى الميكروفون.');
   }
-
-  if (typeof navigator === 'undefined' || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    const unsupportedErr = new Error('المتصفح لا يدعم الوصول إلى الميكروفون.');
-    unsupportedErr.name = 'NotSupportedError';
-    throw unsupportedErr;
-  }
-
-  try {
-    return await navigator.mediaDevices.getUserMedia({
-      audio: {
-        echoCancellation: true,
-        noiseSuppression: true,
-        autoGainControl: true,
-      },
-    });
-  } catch (err: unknown) {
-    const name = (err as { name?: string } | null)?.name || '';
-    // Retry with plain audio constraints when a headset/mobile browser rejects strict flags
-    if (
-      name === 'OverconstrainedError' ||
-      name === 'ConstraintNotSatisfiedError' ||
-      name === 'TypeError'
-    ) {
-      return navigator.mediaDevices.getUserMedia({ audio: true });
-    }
-    throw err;
-  }
+  return navigator.mediaDevices.getUserMedia({
+    audio: {
+      echoCancellation: true,
+      noiseSuppression: true,
+      autoGainControl: true,
+    },
+  });
 }

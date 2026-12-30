@@ -22,7 +22,6 @@ import {
 } from '../utils/aiSpeechClient';
 import { PronunciationDiffView } from './PronunciationDiffView';
 import { PronunciationGateBanner } from './PronunciationGateBanner';
-import { MicPermissionBanner } from './MicPermissionBanner';
 import { usePronunciationGate } from '../hooks/usePronunciationGate';
 import { sounds } from '../utils/audioEffects';
 import { fireCardMasteredBurst } from '../utils/confettiEffects';
@@ -111,24 +110,15 @@ export const InteractiveRhetoricCard: React.FC<InteractiveRhetoricCardProps> = (
     isRecording,
     isTranscribing,
     liveTranscript,
-    elapsedSeconds,
-    remainingSeconds,
-    maxDurationSeconds,
-    elapsedProgress,
     isSystemSpeaking,
     isEchoCooldown,
     isMicLocked,
-    permissionState,
-    micError,
     micSupported: browserSupportsSTT,
     startRecording,
     stopRecording,
-    requestMicPermission,
     clearLiveTranscript,
   } = useSafeSpeechPractice({
     lang: activeVoiceOption.lang,
-    continuousMode: true,
-    maxDurationMs: 60000,
     onTranscript: (transcript) => {
       setAwaitingTurnPrompt(false);
       const safeLevel: 'primary' | 'middle' | 'secondary' | 'university' =
@@ -220,12 +210,6 @@ export const InteractiveRhetoricCard: React.FC<InteractiveRhetoricCardProps> = (
     { label: '1.0x طبيعي', value: 1.0 },
     { label: '1.25x طلاقة', value: 1.25 },
   ];
-
-  const formatTimer = (totalSeconds: number) => {
-    const mins = Math.floor(totalSeconds / 60);
-    const secs = totalSeconds % 60;
-    return `${mins}:${secs.toString().padStart(2, '0')}`;
-  };
 
   return (
     <div
@@ -417,7 +401,7 @@ export const InteractiveRhetoricCard: React.FC<InteractiveRhetoricCardProps> = (
               : isTranscribing
               ? 'جاري تحليل نطقك...'
               : isRecording
-              ? `إيقاف وتقييم · ${formatTimer(elapsedSeconds)} / ${formatTimer(maxDurationSeconds)}`
+              ? 'جاري الاستماع... تكلّم الآن'
               : `انطق (${activeVoiceOption.accent === 'uk' ? 'UK' : 'US'})`}
           </span>
         </button>
@@ -434,46 +418,13 @@ export const InteractiveRhetoricCard: React.FC<InteractiveRhetoricCardProps> = (
         <div className="mt-2 text-[11px] text-[#888] font-serif">{engineNotice}</div>
       )}
 
-      <MicPermissionBanner
-        permissionState={permissionState}
-        micError={micError}
-        onRetryPermission={requestMicPermission}
-        className="mt-3"
-      />
-
-      {/* Live Real-Time Continuous Speech-to-Text Transcript & 60s Timer */}
+      {/* Live Real-Time Speech-to-Text Transcript Strip */}
       {isRecording && (
-        <div className="mt-3 p-3 rounded-lg bg-[#090909] border border-[#262626] text-right space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-serif">
-            <span className="text-[#aaa]">
-              التسجيل المتواصل المباشر (أخضر = مطابق، أحمر = يحتاج تصحيح):
-            </span>
-            <span
-              className={`font-mono font-bold tabular-nums px-2 py-0.5 rounded border ${
-                remainingSeconds <= 10
-                  ? 'bg-rose-950/60 border-rose-500/50 text-rose-300'
-                  : 'bg-[#141414] border-[#c5a059]/40 text-[#c5a059]'
-              }`}
-              dir="ltr"
-            >
-              {formatTimer(elapsedSeconds)} / {formatTimer(maxDurationSeconds)} · -{remainingSeconds}s
-            </span>
+        <div className="mt-3 p-2.5 rounded-lg bg-[#090909] border border-[#262626] text-right space-y-1">
+          <div className="text-[11px] font-serif text-[#aaa]">
+            البث المباشر لنطقك (أخضر = مطابق، أحمر = خطأ):
           </div>
-
-          {/* 60-Second Elapsed Progress Bar */}
-          <div className="w-full h-1.5 rounded-full bg-[#1a1a1a] overflow-hidden border border-[#222]">
-            <div
-              className={`h-full transition-all duration-200 ${
-                remainingSeconds <= 10 ? 'bg-rose-500' : 'bg-[#c5a059]'
-              }`}
-              style={{ width: `${elapsedProgress}%` }}
-            />
-          </div>
-
-          <div
-            className="text-sm font-sans text-left flex flex-wrap gap-1.5 max-h-40 overflow-y-auto pt-0.5"
-            dir="ltr"
-          >
+          <div className="text-sm font-sans text-left flex flex-wrap gap-1.5" dir="ltr">
             {liveTranscript.trim() ? (
               livePreview.tokens.some((t) => t.status !== 'pending') ? (
                 livePreview.tokens
@@ -495,7 +446,7 @@ export const InteractiveRhetoricCard: React.FC<InteractiveRhetoricCardProps> = (
               )
             ) : (
               <span className="text-xs text-[#666] font-serif" dir="rtl">
-                في انتظار صوتك... يمكنك التحدث بشكل متواصل حتى دقيقة كاملة دون انقطاع.
+                في انتظار صوتك...
               </span>
             )}
           </div>
